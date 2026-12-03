@@ -23,6 +23,7 @@
    LAYOUT banner with market switch and live status; board then item on narrow screens, side by side above 1100px */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#140c0e);--ink:light-dark(#1c1215,#f2eae4);--panel:light-dark(#f6f3f1,#1f1418);--line:light-dark(#e6dfdb,#33252a);--line2:light-dark(#c9bdb7,#4d3b42);--mut:light-dark(#6a5d61,#ad9ea4);--ox:#6e1a26;--acc:#f2b705;--gold:light-dark(#8f5d00,#ffcc33);--silver:light-dark(#585e67,#c8cdd5);--copper:light-dark(#9c4418,#ec9762);--neg:light-dark(#b3261e,#ff8a80)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.05}
@@ -195,6 +196,49 @@ h2{font-size:24px}}
 </main>
 
 <style>
+.prof{max-width:1240px;margin:22px auto 0}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.ptools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.ptools input[type=search]{flex:1 1 240px}
+.ptools select{width:auto}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink);font-weight:500}
+.chk input{width:22px;min-height:22px;height:22px;margin:0}
+.rlist{list-style:none;margin:10px 0 0;padding:0}
+.rc{border-top:1px solid var(--line)}
+.rc summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 4px;align-items:center;min-height:44px}
+.rc summary::-webkit-details-marker{display:none}
+.rc[open] summary,.rc summary:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.rn{font-weight:700}
+.lvl{display:inline-block;min-width:2.6em;text-align:center;padding:1px 6px;border-radius:6px;background:var(--line);font-size:13px;font-weight:700;margin-right:8px}
+.rm{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mut);margin-top:2px}
+.rm b{color:var(--ink);font-weight:600}
+.mg{text-align:right;white-space:nowrap}.mg strong{display:block;font-size:17px}
+.rbody{padding:4px 4px 16px}
+.rtab{width:100%;border-collapse:collapse;font-size:15px;margin:0 0 10px}
+.rtab th{font-size:13px}.rtab td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.rtab tfoot td{font-weight:700;border-bottom:0}
+.rbody .row{align-items:center}
+.more{display:block;margin:12px auto 0}
+@media(max-width:600px){.rtab{font-size:13px}.mg strong{font-size:16px}}
+</style>
+<section class="wrap" id="crafting">
+  <div class="prof card">
+    <div class="hd"><h2>Professions</h2><span class="mute small" id="pmk"></span></div>
+    <p class="sum" id="psum">Pick a profession to see everything it can craft, with material costs and margins.</p>
+    <div class="pchips" id="pch" role="group" aria-label="Profession"></div>
+    <div class="ptools">
+      <input type="search" id="pq" placeholder="Search recipes or materials" aria-label="Search recipes or materials" autocomplete="off">
+      <label>Sort by<select id="ps"><option value="skill">Skill level</option><option value="margin">Margin</option><option value="profit">Profit per day</option><option value="cost">Material cost</option></select></label>
+      <label class="chk"><input type="checkbox" id="pa"> Include recipes with unpriced materials</label>
+      <label class="chk"><input type="checkbox" id="pg"> Profitable only</label>
+    </div>
+    <ul class="rlist" id="rl"></ul>
+    <button class="btn ghost more" id="pmore" hidden>Show more recipes</button>
+    <p class="small mute" id="pnote"></p>
+  </div>
+</section>
+
+<style>
 .foot .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;padding-bottom:max(28px,env(safe-area-inset-bottom))}
 .foot h2{font-size:24px;margin-bottom:6px}
 .foot ul{padding-left:18px;font-size:15px}.foot li{margin:5px 0}
@@ -256,11 +300,12 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h'}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',prof:'',psort:'skill',pall:true,pgood:false}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
-  c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';return c}
+  c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';
+  if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
@@ -272,7 +317,7 @@ const item=id=>C.items.find(i=>i.id===id);
 
 async function getJ(url){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
   try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});
-    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;e.retry=+r.headers.get('Retry-After')||60;throw e}return await r.json()}
+    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;e.retry=+r.headers.get('Retry-After')||60;try{e.body=await r.json()}catch{}throw e}return await r.json()}
   finally{clearTimeout(to)}}
 function flat(o,acc={},d=0,pre=''){for(const[k,v]of Object.entries(o)){const l=k.toLowerCase(),p=pre+l;if(v&&typeof v==='object'&&!Array.isArray(v)){if(d<3)flat(v,acc,d+1,p)}else{if(!(l in acc))acc[l]=v;if(pre&&!(p in acc))acc[p]=v}}return acc}
 function pick(f,keys){for(const k of keys){const v=num(f[k]);if(v!=null)return v}return null}
@@ -314,7 +359,7 @@ async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const 
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
 function debug(){const box=$('#dbg');if(location.hash!=='#debug'){box.hidden=true;return}box.hidden=false;
-  const f=P.values().next().value;box.textContent=`mode: ${mode}\nparsed first item: ${JSON.stringify(f)}\n\n${RAW||'(no tooltip response; using per-item prices)'}`}
+  const f=P.values().next().value;box.textContent=`mode: ${mode}\nparsed first item: ${JSON.stringify(f)}\n\n${RAW||'(no tooltip response; using per-item prices)'}\n\nprofessions: ${JSON.stringify(PROFS)}\n${RAWC||'(no crafting response yet)'}`}
 window.addEventListener('hashchange',debug);
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-last>EVERY*1e3)refresh()});
@@ -389,7 +434,7 @@ function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const it
     `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--acc)" stroke="var(--ox)" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text></svg>`}
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
-$$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh()}));
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();if(typeof loadCraft==='function'){shown=60;openR.clear();loadCraft()}}));
 $('#rf').addEventListener('click',()=>{busy=false;refresh()});
 $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist();render();return}
   if(!('Notification'in window)){$('#st').textContent='This browser can\'t show alerts. On iPhone, add the app to your Home Screen first.';return}
@@ -417,8 +462,86 @@ $('#ld').addEventListener('click',()=>{try{const v=JSON.parse($('#ftx').value);i
 let armed=0;$('#rs').addEventListener('click',()=>{if(!armed){armed=setTimeout(()=>{armed=0;$('#rs').textContent='Reset watchlist'},4000);$('#rs').textContent='Tap again to reset';return}
   clearTimeout(armed);armed=0;$('#rs').textContent='Reset watchlist';const mk=C.mk;C=fresh();C.mk=mk;persist();render();busy=false;refresh()});
 
+/* ---------- Professions ---------- */
+const PDEF=['alchemy','blacksmithing','cooking','enchanting','engineering','first-aid','leatherworking','mining','tailoring'];
+let PROFS=null,CR={key:'',at:0,data:null,err:''},RAWC='',openR=new Set(),shown=60;
+const plabel=s=>s.replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+function profsIn(j,d=0){if(!j||typeof j!=='object'||d>4)return null;
+  if(Array.isArray(j)){const s=j.map(x=>typeof x==='string'?x:x&&typeof x==='object'?(x.slug||x.key||x.id||x.name):null).filter(x=>typeof x==='string'&&/^[a-z][a-z _-]{2,30}$/i.test(x));
+    if(s.length>=3&&s.length===j.length)return s.map(x=>x.toLowerCase());}
+  for(const v of Object.values(j)){const r=profsIn(v,d+1);if(r)return r}return null}
+function normCraft(j){const R=Array.isArray(j&&j.recipes)?j.recipes:[];
+  const recipes=R.map((r,i)=>{const rc=r.recipe||{},rs=r.result||{};
+    const reag=(Array.isArray(r.reagents)?r.reagents:[]).filter(g=>g&&typeof g==='object').map(g=>({id:num(g.id),name:String(g.name||('Item '+g.id)),qty:num(g.qty)??1,price:num(g.price)}));
+    for(const u of(Array.isArray(r.unpriced)?r.unpriced:[])){const o=u&&typeof u==='object'?u:{name:String(u)};if(!reag.some(g=>(o.id!=null&&g.id===num(o.id))||g.name===o.name))reag.push({id:num(o.id),name:String(o.name||'Unknown'),qty:num(o.qty)??1,price:null})}
+    const cost=num(r.cost),net=num(r.netValue);
+    if(cost!=null&&reag.length&&reag.every(g=>g.price!=null)){const s1=reag.reduce((a,g)=>a+g.price*g.qty,0),s2=reag.reduce((a,g)=>a+g.price,0);if(Math.abs(s2-cost)<Math.abs(s1-cost))reag.forEach(g=>{g.price=g.price/(g.qty||1)})}
+    const acq=rc.acquisition;
+    return{k:String(rc.spellId??rs.id??i),name:String(rc.name||rs.name||'Recipe'),skill:num(rc.skillRequired),acq:typeof acq==='string'?acq:acq&&typeof acq==='object'?String(acq.type||acq.source||acq.name||''):'',
+      rid:num(rs.id),rname:String(rs.name||rc.name||''),qmin:num(rs.qtyMin)??1,qmax:num(rs.qtyMax)??num(rs.qtyMin)??1,url:typeof rs.url==='string'&&rs.url.startsWith('https://ahledger.com/')?rs.url:null,
+      price:num(r.resultPrice),net,cost,margin:num(r.margin)??(cost!=null&&net!=null?net-cost:null),spd:num(r.resultSalesPerDay),ppd:num(r.profitPerDay),reag,unp:reag.filter(g=>g.price==null).length}});
+  const notes=Array.isArray(j&&j.notes)?j.notes.filter(s=>typeof s==='string').join(' '):typeof(j&&j.notes)==='string'?j.notes:'';
+  return{asOf:Date.parse(j&&(j.pricesAsOf||j.generatedAt)||'')||null,page:typeof(j&&j.page)==='string'&&j.page.startsWith('https://ahledger.com/')?j.page:null,notes,recipes}}
+
+async function loadProfs(){if(PROFS)return;try{const j=await getJ(`${API}/crafting/${mid()}?profession=list`);PROFS=profsIn(j)}catch(e){PROFS=profsIn(e.body)}
+  if(!PROFS)PROFS=PDEF;if(C.prof&&!PROFS.includes(C.prof)){C.prof='';persist()}renderProfs()}
+async function loadCraft(force){const prof=C.prof;if(!prof){CR={key:'',at:0,data:null,err:''};renderCraft();return}
+  const key=mid()+'|'+prof+'|'+(C.pall?1:0);if(!force&&CR.key===key&&(CR.data||CR.loading)&&Date.now()-CR.at<9e5)return renderCraft();
+  CR={key,at:Date.now(),data:null,err:'',loading:true};renderCraft();
+  try{const j=await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}${C.pall?'&all=1':''}`);RAWC='crafting:\n'+JSON.stringify(j,null,1).slice(0,2500);
+    if(CR.key!==key)return;const d=normCraft(j);
+    if(!d.recipes.length){const l=profsIn(j);if(l&&!l.includes(prof)){PROFS=l;C.prof='';persist();renderProfs();CR={key:'',at:0,data:null,err:''};renderCraft();return}}
+    CR={key,at:Date.now(),data:d,err:''}}
+  catch(e){if(CR.key!==key)return;const l=profsIn(e.body);
+    if(l&&!l.includes(prof)){PROFS=l;C.prof='';persist();renderProfs();CR={key:'',at:0,data:null,err:''}}
+    else CR={key,at:Date.now(),data:null,err:e.status===503?'AHledger\'s crafting tools are busy right now. Trying again shortly.':e.status===429?'AHledger asked to slow down. Trying again shortly.':'Couldn\'t load recipes from AHledger. Trying again shortly.'}}
+  renderCraft();debug()}
+
+function renderProfs(){$('#pch').innerHTML=(PROFS||PDEF).map(p=>`<button class="chip" data-p="${esc(p)}" aria-pressed="${p===C.prof}">${esc(plabel(p))}</button>`).join('');
+  $('#ps').value=C.psort;$('#pa').checked=C.pall;$('#pg').checked=C.pgood;$('#pmk').textContent=mlabel()}
+
+function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#psum'),note=$('#pnote');$('#pmore').hidden=true;
+  if(!C.prof){L.innerHTML='';sum.textContent='Pick a profession to see everything it can craft, with material costs and margins.';note.innerHTML='';return}
+  if(CR.err){L.innerHTML='';sum.textContent=CR.err;note.innerHTML='';return}
+  if(!CR.data){L.innerHTML='';sum.textContent=`Loading ${plabel(C.prof)} recipes from AHledger…`;return}
+  const q=$('#pq').value.trim().toLowerCase(),d=CR.data;
+  let rs=d.recipes.filter(r=>(!C.pgood||(r.margin>0&&!r.unp))&&(!q||r.name.toLowerCase().includes(q)||r.rname.toLowerCase().includes(q)||r.reag.some(g=>g.name.toLowerCase().includes(q))));
+  const by={skill:(a,b)=>(a.skill??999)-(b.skill??999)||a.name.localeCompare(b.name),margin:(a,b)=>(b.margin??-1e15)-(a.margin??-1e15),profit:(a,b)=>(b.ppd??-1e15)-(a.ppd??-1e15),cost:(a,b)=>(a.cost??1e15)-(b.cost??1e15)};
+  rs.sort(by[C.psort]);
+  const good=d.recipes.filter(r=>r.margin>0&&!r.unp),best=[...good].sort(by.margin)[0];
+  sum.innerHTML=`<b>${d.recipes.length} ${esc(plabel(C.prof))} recipe${d.recipes.length===1?'':'s'}</b> · ${good.length} profitable`+(best?` · best margin: ${esc(best.name)} <span class="up">+${money(best.margin)}</span>`:'')+(rs.length!==d.recipes.length?` · showing ${rs.length}`:'');
+  const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
+  L.innerHTML=rs.length?rs.slice(0,shown).map(r=>{const pc=r.margin!=null&&r.cost?r.margin/r.cost:null;
+    return`<li><details class="rc" data-k="${esc(r.k)}"${openR.has(r.k)?' open':''}><summary><div><div class="rn"><span class="lvl">${r.skill??'—'}</span>${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</div>
+      <div class="rm"><span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}</div></div>
+      <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin)}</strong><span class="small mute">${r.unp?'before unpriced':pc==null?'margin':pct(pc)}</span></div></summary>
+      <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
+      ${r.reag.map(g=>`<tr><td>${esc(g.name)}</td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="3">Material cost</td><td class="num">${money(r.cost)}</td></tr><tr><td colspan="3">Result sells for${r.qmax>1?` (×${yl(r)})`:''}, after 5% cut</td><td class="num">${money(r.net)}</td></tr><tr><td colspan="3">Margin per craft${r.unp?', before unpriced materials':''}</td><td class="num ${r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':money(r.margin)}</td></tr></tfoot></table></div>
+      <p class="small mute">${[r.price!=null?`${esc(r.rname)} sells for ${mtxt(r.price)} each`:'',r.ppd>0&&!r.unp?`about ${mtxt(Math.round(r.ppd))} profit a day at current sales`:'',r.acq?`learned from ${esc(r.acq.toLowerCase())}`:''].filter(Boolean).join(' · ')}</p>
+      <div class="row">${r.rid?`<button class="btn ghost" data-w="${r.rid}" data-n="${esc(r.rname)}">Watch ${esc(r.rname)}</button>`:''}${r.reag.some(g=>g.id)?`<button class="btn ghost" data-wr="${esc(r.k)}">Watch materials</button>`:''}${r.url?`<a href="${esc(r.url)}" rel="nofollow" target="_blank" class="small">On AHledger</a>`:''}</div></div></details></li>`}).join('')
+    :`<li class="empty">${q||C.pgood?'No recipes match.':'AHledger has no priced recipes for this profession in this market yet. Try including recipes with unpriced materials.'}</li>`;
+  $('#pmore').hidden=rs.length<=shown;$('#pmore').textContent=`Show ${Math.min(60,rs.length-shown)} more of ${rs.length-shown}`;
+  const page=d.page||`https://ahledger.com/crafting?market=${encodeURIComponent(mid().replace(/\./g,'/'))}&profession=${encodeURIComponent(C.prof)}`;
+  note.innerHTML=`${d.asOf?`Prices as of ${esc(clock(d.asOf))} (${esc(ago(d.asOf))}). `:''}Margins assume you buy every material at today's prices and sell the result after the 5% cut. ${d.notes?esc(d.notes)+' ':''}<a href="${esc(page)}" rel="nofollow" target="_blank">Crafting prices from AHledger</a>.`}
+
+function watch(list){let n=0;for(const[id,name]of list){if(!id||item(id))continue;if(C.items.length>=100)break;C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'});n++}
+  if(n){persist();render();busy=false;refresh()}return n}
+$('#pch').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;C.prof=b.dataset.p===C.prof?'':b.dataset.p;persist();shown=60;openR.clear();renderProfs();loadCraft()});
+$('#ps').addEventListener('change',()=>{C.psort=$('#ps').value;persist();renderCraft()});
+$('#pa').addEventListener('change',()=>{C.pall=$('#pa').checked;persist();loadCraft()});
+$('#pg').addEventListener('change',()=>{C.pgood=$('#pg').checked;persist();renderCraft()});
+$('#pq').addEventListener('input',()=>{shown=60;renderCraft()});
+$('#pmore').addEventListener('click',()=>{shown+=60;renderCraft()});
+$('#rl').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.rc'))d.open?openR.add(d.dataset.k):openR.delete(d.dataset.k)},true);
+$('#rl').addEventListener('click',e=>{const w=e.target.closest('[data-w],[data-wr]');if(!w)return;let n=0;
+  if(w.dataset.w)n=watch([[+w.dataset.w,w.dataset.n]]);else{const r=CR.data&&CR.data.recipes.find(x=>x.k===w.dataset.wr);if(r)n=watch(r.reag.filter(g=>g.id).map(g=>[g.id,g.name]))}
+  w.textContent=n?`Added ${n} to watchlist`:'Already on your watchlist';w.disabled=true});
+setInterval(()=>{if(C.prof&&CR.data&&document.visibilityState==='visible'&&Date.now()-CR.at>9e5)loadCraft(true);if(CR.err&&C.prof&&Date.now()-CR.at>6e4)loadCraft(true)},3e4);
+
 render();
 refresh();
+renderProfs();loadProfs().then(()=>loadCraft());
 }
 </script>
 </body>

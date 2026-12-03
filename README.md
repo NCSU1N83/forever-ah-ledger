@@ -11,6 +11,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Alerts:** optional browser notifications when an item crosses one of your targets (while the page is open). The tab title also shows how many items have hit a target.
 - **Item view:** 24-hour or 7-day price chart (cheapest and median), when the market was last scanned, and the other faction's price
 - **Sell calculator:** what you keep after the auction house cut, with a suggested list price (match the cheapest for commodities, 1c under for gear)
+- **Professions:** every recipe for a profession with its materials, material cost, what the result sells for after the 5% cut, margin and profit per day. Sort by skill, margin, profit or cost, search by recipe or material, and add a result or its materials to your watchlist in one tap.
 - **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
 - **Add any item** by name, AHledger item link or item ID
 - **Move your watchlist** between devices with Copy settings and Paste settings
