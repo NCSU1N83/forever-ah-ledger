@@ -6,7 +6,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 
 ## What it does
 
-- **Watchlist** with the cheapest listing, median, change against the 7-day median, units listed and estimated sales per day for each item
+- **Watchlist** with the cheapest listing, median, change against the 7-day median, units listed and estimated sales per day for each item. Tap any column title to sort by it (tap again to flip the order); on phones, use the Sort by menu.
 - **Signals:** Buy and Sell when an item crosses your own targets, Cheap or Pricey when it's 15% or more away from its 7-day median
 - **Alerts:** optional browser notifications when an item crosses one of your targets (while the page is open). The tab title also shows how many items have hit a target.
 - **Item view:** 24-hour or 7-day price chart (cheapest and median), when the market was last scanned, and the other faction's price

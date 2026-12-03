@@ -95,6 +95,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{font-size:13px;font-weight:600;color:var(--mut);text-align:left;padding:6px;border-bottom:1px solid var(--line2);white-space:nowrap}
 td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sh{background:none;border:0;padding:0;min-height:44px;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.sh:hover{color:var(--ink)}
+th[aria-sort] .sh{color:var(--ink)}
+th[aria-sort=ascending] .sh::after{content:" \25B2";font-size:10px}
+th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
+.wsort{display:none;max-width:280px;margin-top:10px}
 tr.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}
 .nm{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;font-weight:600;cursor:pointer;width:100%}
 .empty{padding:18px 6px;color:var(--mut)}
@@ -107,7 +113,7 @@ tr.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}
 .sig.low{color:var(--gold)}.sig.high{color:var(--neg)}
 .up{color:var(--gold);font-weight:700}.dn{color:var(--neg);font-weight:700}
 @media(max-width:640px){
-.wl thead{display:none}
+.wl thead{display:none}.wsort{display:grid}
 .wl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--line)}
 .wl td{border:0;padding:2px 0;text-align:left}
 .wl td:first-child{grid-column:1/3}
@@ -125,9 +131,14 @@ h2{font-size:24px}}
     </form>
     <p class="err" id="aerr"></p>
     <datalist id="itemlist"></datalist>
+    <label class="wsort">Sort by<select id="wsel">
+      <option value="sig:asc">Signal (buy and sell first)</option><option value="item:asc">Item name</option>
+      <option value="min:asc">Cheapest, low to high</option><option value="min:desc">Cheapest, high to low</option>
+      <option value="med:desc">Median, high to low</option><option value="v7:asc">Most under 7-day median</option><option value="v7:desc">Most over 7-day median</option>
+      <option value="qty:desc">Most listed</option><option value="spd:desc">Most sold per day</option></select></label>
     <div class="scroll">
       <table class="wl">
-        <thead><tr><th>Item</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">vs 7d</th><th class="num">Listed</th><th class="num">Sold/day</th><th>Signal</th></tr></thead>
+        <thead><tr><th data-s="item"><button class="sh" data-s="item">Item</button></th><th class="num" data-s="min"><button class="sh" data-s="min">Cheapest</button></th><th class="num" data-s="med"><button class="sh" data-s="med">Median</button></th><th class="num" data-s="v7"><button class="sh" data-s="v7">vs 7d</button></th><th class="num" data-s="qty"><button class="sh" data-s="qty">Listed</button></th><th class="num" data-s="spd"><button class="sh" data-s="spd">Sold/day</button></th><th data-s="sig"><button class="sh" data-s="sig">Signal</button></th></tr></thead>
         <tbody id="wl"></tbody>
       </table>
     </div>
@@ -300,12 +311,13 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',prof:'',psort:'skill',pall:true,pgood:false}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},prof:'',psort:'skill',pall:true,pgood:false}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
   c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';
-  if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;return c}
+  if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
+  if(v.wsort&&['item','min','med','v7','qty','spd','sig'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
@@ -374,7 +386,13 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   $('#mkname').textContent=mlabel();$('#al').setAttribute('aria-pressed',String(C.notify));$('#al').textContent=C.notify?'Alerts on':'Alerts off';
   $('#attr').href=`https://ahledger.com/markets/forever/${C.mk.s}/${C.mk.f}/${C.mk.r}`;
   const pr={buy:0,sell:1,low:2,high:3,hold:4,wait:5,none:6};
-  const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,sg:signal(it,r)}}).sort((a,b)=>pr[a.sg[0]]-pr[b.sg[0]]||a.it.name.localeCompare(b.it.name));
+  const val=(x,k)=>{const r=x.r,p=r&&(r.min??r.med);return k==='min'?p:k==='med'?r&&r.med:k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
+  const{k:sk,dir}=C.wsort,sg=dir==='desc'?-1:1,byName=(a,b)=>a.it.name.localeCompare(b.it.name);
+  const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,sg:signal(it,r)}}).sort((a,b)=>{
+    if(sk==='item')return sg*byName(a,b);if(sk==='sig')return sg*(pr[a.sg[0]]-pr[b.sg[0]])||byName(a,b);
+    const x=val(a,sk),y=val(b,sk);if(x==null&&y==null)return byName(a,b);if(x==null)return 1;if(y==null)return -1;return sg*(x-y)||byName(a,b)});
+  $$('.wl th[data-s]').forEach(th=>{if(th.dataset.s===sk)th.setAttribute('aria-sort',dir==='desc'?'descending':'ascending');else th.removeAttribute('aria-sort')});
+  const wv=sk+':'+dir;if([...$('#wsel').options].some(o=>o.value===wv))$('#wsel').value=wv;
   if(!item(C.sel))C.sel=rows[0]?rows[0].it.id:null;
   const cnt=k=>rows.filter(x=>x.sg[0]===k).length,b=cnt('buy'),s=cnt('sell'),l=cnt('low');
   $('#sum').innerHTML=!last?'Loading live prices…':[b?`<b>${b} to buy</b>`:'',s?`<b>${s} to sell</b>`:'',l?`${l} cheap against their week`:''].filter(Boolean).join(' · ')||'Nothing past your targets right now.';
@@ -439,6 +457,10 @@ $('#rf').addEventListener('click',()=>{busy=false;refresh()});
 $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist();render();return}
   if(!('Notification'in window)){$('#st').textContent='This browser can\'t show alerts. On iPhone, add the app to your Home Screen first.';return}
   let p='denied';try{p=await Notification.requestPermission()}catch{}C.notify=p==='granted';persist();render();if(!C.notify)status('Alerts are blocked for this site in your browser settings.','warn')});
+const FIRST={item:'asc',min:'asc',med:'desc',v7:'asc',qty:'desc',spd:'desc',sig:'asc'};
+$('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;const k=b.dataset.s;
+  C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
+$('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
 $('#wl').addEventListener('click',e=>{const b=e.target.closest('.nm');if(!b)return;C.sel=+b.dataset.id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
 $('#addf').addEventListener('submit',e=>{e.preventDefault();const v=$('#addn').value.trim();if(!v)return;
   const u=v.match(/items\/(\d+)/)||v.match(/^(\d+)$/),id=u?+u[1]:BYNAME.get(v.toLowerCase());
