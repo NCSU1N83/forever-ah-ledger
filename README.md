@@ -1,2 +1,43 @@
-# forever-ah-ledger
+# Forever AH Ledger
+
 Live WoW Forever auction house tracker. Pulls prices from AHledger every minute, with a watchlist, buy/sell targets and alerts, 24h/7d price charts, and a sell calculator. Runs in your browser, nothing to install.
+
+**Open the app:** https://ncsu1n83.github.io/forever-ah-ledger/
+
+## What it does
+
+- **Watchlist** with the cheapest listing, median, change against the 7-day median, units listed and estimated sales per day for each item
+- **Signals:** Buy and Sell when an item crosses your own targets, Cheap or Pricey when it's 15% or more away from its 7-day median
+- **Alerts:** optional browser notifications when an item crosses one of your targets (while the page is open). The tab title also shows how many items have hit a target.
+- **Item view:** 24-hour or 7-day price chart (cheapest and median), when the market was last scanned, and the other faction's price
+- **Sell calculator:** what you keep after the auction house cut, with a suggested list price (match the cheapest for commodities, 1c under for gear)
+- **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
+- **Add any item** by name, AHledger item link or item ID
+- **Move your watchlist** between devices with Copy settings and Paste settings
+
+## Install on your phone
+
+Open the app link above, then:
+
+- **iPhone:** Share, then Add to Home Screen. iPhone only allows alerts for apps added to the Home Screen.
+- **Android:** browser menu, then Install app or Add to Home screen.
+
+## How fresh are the prices?
+
+Prices come from [AHledger](https://ahledger.com)'s free public API and update every minute while the app is open. AHledger builds its prices from scans that players upload, so busy markets are often minutes old and quiet ones can be hours old. Each item shows when its market was last scanned. The in-game auction house is the only truly live view.
+
+Prices are never stored. Only your watchlist, targets and settings are saved, in your browser.
+
+## Hosting
+
+The whole app is a single `index.html` with no build step or server. It's published with GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
+
+## Credits
+
+Prices from [AHledger](https://ahledger.com). Free for personal and community use under [AHledger's terms](https://ahledger.com/developers), which require this credit.
+
+Not affiliated with AHledger or Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment.
+
+## License
+
+[MIT](LICENSE)
