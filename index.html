@@ -282,7 +282,7 @@ function spd(f){for(const[k,v]of Object.entries(f))if(/sales|sold/.test(k)&&!/wi
 function rec(f){const nm=['name','itemname','title'].map(k=>f[k]).find(v=>typeof v==='string');
   return{name:nm||null,min:pick(f,['minbuyout','min_buyout','cheapest','minprice','lowest','min','buyout']),med:pick(f,['median','medianlatest','mediancurrent','marketvalue','market','price','value','latest']),
     m7:pick(f,['median7d','median_7d','median7','med7d','m7'])??rx(f,/7d|7day|7_day|seven|week|d7/),m30:pick(f,['median30d','median_30d','median30','m30'])??rx(f,/30d|30day|30_day|thirty|month|d30/),
-    qty:pick(f,['quantity','units','unitslisted','qty']),spd:pick(f,['salesperday','soldperday','estimatedperday'])??spd(f),at:null}}
+    qty:pick(f,['quantity','units','unitslisted','qty']),spd:pick(f,['salesperday','soldperday','estimatedperday'])??spd(f),at:Date.parse(f.observedat||f.updatedat||f.scannedat||'')||null}}
 let RAW='';
 function parseTip(j){const out=new Map();let L=j;
   if(L&&!Array.isArray(L)&&typeof L==='object')for(const k of['items','data','results','prices','tooltips'])if(L[k]&&typeof L[k]==='object'){L=L[k];break}
@@ -301,10 +301,16 @@ function signal(it,r){if(!r||(r.min==null&&r.med==null))return['none','No data']
   const base=r.m7??r.med;if(base&&p<=base*.85)return['low','Cheap'];if(base&&p>=base*1.15)return['high','Pricey'];return['hold','Steady']}
 
 function status(t,k){const e=$('#st');e.textContent=t;e.dataset.k=k||''}
+async function enrich(m,map){if(mode==='each')return;const ids=[...map.keys()].slice(0,40);let fails=0,i=0;
+  const work=async()=>{while(i<ids.length&&fails<2){const id=ids[i++];try{const f=fromPrices(await getJ(`${API}/prices/${m}/${id}?range=24h`)),r=map.get(id);
+    if(r){r.m7=f.m7;r.m30=f.m30;if(r.spd==null)r.spd=f.spd;if(!r.at)r.at=f.at}}catch(e){fails+=e.status===429?2:1}}};
+  await Promise.all([work(),work(),work()])}
 function tick(){if(busy)return;if(err){status(err,'warn');return}if(!last)return;const s=Math.max(0,Math.round((next-Date.now())/1e3));
-  status(`Live from AHledger · updated ${clock(last)} · next update in ${s}s`,'live')}
+  const scan=Math.max(0,...[...P.values()].map(r=>r.at||0));
+  status(`Live from AHledger · ${scan?`market scanned ${ago(scan)}`:`updated ${clock(last)}`} · next update in ${s}s`,'live')}
 async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const my=++gen,m=mid(),ids=C.items.map(i=>i.id);status('Updating from AHledger…','live');let wait=EVERY;
-  try{const r=ids.length?await prices(m,ids):new Map();if(my!==gen)return;P=r;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts()}
+  try{const r=ids.length?await prices(m,ids):new Map();if(my!==gen)return;P=r;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
+    await enrich(m,r);if(my!==gen)return;debug();wait=Math.max(EVERY,Math.ceil((ids.length+4)/25*60))}
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
 function debug(){const box=$('#dbg');if(location.hash!=='#debug'){box.hidden=true;return}box.hidden=false;
