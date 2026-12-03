@@ -224,6 +224,7 @@ h2{font-size:24px}}
       <textarea id="ftx" rows="4" hidden aria-label="Settings text"></textarea>
       <div class="row" id="fgo" hidden><button class="btn" id="ld">Load pasted settings</button></div>
     </div>
+    <pre id="dbg" hidden style="grid-column:1/-1;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0"></pre>
   </div>
 </section>
 
@@ -273,12 +274,16 @@ async function getJ(url){const ac=new AbortController(),to=setTimeout(()=>ac.abo
   try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});
     if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;e.retry=+r.headers.get('Retry-After')||60;throw e}return await r.json()}
   finally{clearTimeout(to)}}
-function flat(o,acc={},d=0){for(const[k,v]of Object.entries(o)){const l=k.toLowerCase();if(v&&typeof v==='object'&&!Array.isArray(v)){if(d<3)flat(v,acc,d+1)}else if(!(l in acc))acc[l]=v}return acc}
+function flat(o,acc={},d=0,pre=''){for(const[k,v]of Object.entries(o)){const l=k.toLowerCase(),p=pre+l;if(v&&typeof v==='object'&&!Array.isArray(v)){if(d<3)flat(v,acc,d+1,p)}else{if(!(l in acc))acc[l]=v;if(pre&&!(p in acc))acc[p]=v}}return acc}
 function pick(f,keys){for(const k of keys){const v=num(f[k]);if(v!=null)return v}return null}
+const NOTP=/sale|sold|qty|quant|count|unit|auction|low|high|min|max|p25|p75|vol/;
+function rx(f,re){for(const[k,v]of Object.entries(f))if(re.test(k)&&!NOTP.test(k)){const n=num(v);if(n!=null)return n}return null}
+function spd(f){for(const[k,v]of Object.entries(f))if(/sales|sold/.test(k)&&!/window/.test(k)){const n=num(v);if(n!=null)return /x10|times10/.test(k)?n/10:n}return null}
 function rec(f){const nm=['name','itemname','title'].map(k=>f[k]).find(v=>typeof v==='string');
-  return{name:nm||null,min:pick(f,['minbuyout','min_buyout','cheapest','minprice','lowest','min','buyout']),med:pick(f,['median','marketvalue','market','price','value']),
-    m7:pick(f,['median7d','median_7d','median7','med7d','m7']),m30:pick(f,['median30d','median_30d','median30','m30']),
-    qty:pick(f,['quantity','units','unitslisted','qty']),spd:pick(f,['salesperday','soldperday','estimatedperday']),at:null}}
+  return{name:nm||null,min:pick(f,['minbuyout','min_buyout','cheapest','minprice','lowest','min','buyout']),med:pick(f,['median','medianlatest','mediancurrent','marketvalue','market','price','value','latest']),
+    m7:pick(f,['median7d','median_7d','median7','med7d','m7'])??rx(f,/7d|7day|7_day|seven|week|d7/),m30:pick(f,['median30d','median_30d','median30','m30'])??rx(f,/30d|30day|30_day|thirty|month|d30/),
+    qty:pick(f,['quantity','units','unitslisted','qty']),spd:pick(f,['salesperday','soldperday','estimatedperday'])??spd(f),at:null}}
+let RAW='';
 function parseTip(j){const out=new Map();let L=j;
   if(L&&!Array.isArray(L)&&typeof L==='object')for(const k of['items','data','results','prices','tooltips'])if(L[k]&&typeof L[k]==='object'){L=L[k];break}
   const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
@@ -286,7 +291,7 @@ function parseTip(j){const out=new Map();let L=j;
 function fromPrices(j){const l=j&&j.latest||{};return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:''}}
 
 async function prices(m,ids){const out=new Map(),tries=mode==='each'?[]:mode?[mode]:['dot','slash'];let shape=false;
-  for(const t of tries){try{const j=await getJ(`${API}/tooltip/${t==='dot'?m:m.replace(/\./g,'/')}?items=${ids.join(',')}`);const r=parseTip(j);if(r.size){mode=t;return r}shape=true}catch(e){if(e.status===429)throw e}}
+  for(const t of tries){try{const j=await getJ(`${API}/tooltip/${t==='dot'?m:m.replace(/\./g,'/')}?items=${ids.join(',')}`);RAW=`tooltip (${t}):\n`+JSON.stringify(j,null,1).slice(0,3000);const r=parseTip(j);if(r.size){mode=t;return r}shape=true}catch(e){if(e.status===429)throw e}}
   let ok=0;for(const id of ids.slice(0,30)){try{out.set(String(id),fromPrices(await getJ(`${API}/prices/${m}/${id}?range=24h`)));ok++}catch(e){if(e.status===429)throw e}}
   if(ok){mode='each';return out}
   throw new Error(shape?'AHledger answered, but not in a format this app understands':'Could not reach AHledger')}
@@ -299,9 +304,12 @@ function status(t,k){const e=$('#st');e.textContent=t;e.dataset.k=k||''}
 function tick(){if(busy)return;if(err){status(err,'warn');return}if(!last)return;const s=Math.max(0,Math.round((next-Date.now())/1e3));
   status(`Live from AHledger · updated ${clock(last)} · next update in ${s}s`,'live')}
 async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const my=++gen,m=mid(),ids=C.items.map(i=>i.id);status('Updating from AHledger…','live');let wait=EVERY;
-  try{const r=ids.length?await prices(m,ids):new Map();if(my!==gen)return;P=r;for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts()}
+  try{const r=ids.length?await prices(m,ids):new Map();if(my!==gen)return;P=r;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts()}
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
+function debug(){const box=$('#dbg');if(location.hash!=='#debug'){box.hidden=true;return}box.hidden=false;
+  const f=P.values().next().value;box.textContent=`mode: ${mode}\nparsed first item: ${JSON.stringify(f)}\n\n${RAW||'(no tooltip response; using per-item prices)'}`}
+window.addEventListener('hashchange',debug);
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-last>EVERY*1e3)refresh()});
 
