@@ -102,6 +102,10 @@ th[aria-sort] .sh{color:var(--ink)}
 th[aria-sort=ascending] .sh::after{content:" \25B2";font-size:10px}
 th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .wsort{display:none;max-width:280px;margin-top:10px}
+.vw{margin:0 0 12px}
+.sub2{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.fh{color:#ff7a6b;font-weight:700}.fa{color:#6fa8ff;font-weight:700}
+.wtab{margin-top:4px}.wtab tr.me td{background:rgba(255,209,0,.08)}
 tr.on{background:rgba(255,209,0,.10)}
 .wl tbody tr:hover{background:rgba(255,255,255,.04)}
 .wl tbody tr.on:hover{background:rgba(255,209,0,.13)}
@@ -131,20 +135,17 @@ h2{font-size:24px}}
   <section class="card wlc" aria-labelledby="wlh">
     <div class="hd"><h2 id="wlh">Watchlist</h2><span class="mute small" id="mkname"></span></div>
     <p class="sum" id="sum"></p>
+    <div class="chips vw" id="vw" role="group" aria-label="Watchlist view"><button class="chip" data-v="one">This market</button><button class="chip" data-v="cmp">Horde vs Alliance</button></div>
     <form id="addf" class="row">
       <input id="addn" list="itemlist" placeholder="Add an item, or paste its AHledger link or ID" autocomplete="off" aria-label="Item to add">
       <button class="btn">Add</button>
     </form>
     <p class="err" id="aerr"></p>
     <datalist id="itemlist"></datalist>
-    <label class="wsort">Sort by<select id="wsel">
-      <option value="sig:asc">Signal (buy and sell first)</option><option value="item:asc">Item name</option>
-      <option value="min:asc">Cheapest, low to high</option><option value="min:desc">Cheapest, high to low</option>
-      <option value="med:desc">Median, high to low</option><option value="v7:asc">Most under 7-day median</option><option value="v7:desc">Most over 7-day median</option>
-      <option value="qty:desc">Most listed</option><option value="spd:desc">Most sold per day</option></select></label>
+    <label class="wsort">Sort by<select id="wsel"></select></label>
     <div class="scroll">
       <table class="wl">
-        <thead><tr><th data-s="item"><button class="sh" data-s="item">Item</button></th><th class="num" data-s="min"><button class="sh" data-s="min">Cheapest</button></th><th class="num" data-s="med"><button class="sh" data-s="med">Median</button></th><th class="num" data-s="v7"><button class="sh" data-s="v7">vs 7d</button></th><th class="num" data-s="qty"><button class="sh" data-s="qty">Listed</button></th><th class="num" data-s="spd"><button class="sh" data-s="spd">Sold/day</button></th><th data-s="sig"><button class="sh" data-s="sig">Signal</button></th></tr></thead>
+        <thead id="wh"></thead>
         <tbody id="wl"></tbody>
       </table>
     </div>
@@ -187,7 +188,7 @@ h2{font-size:24px}}
       <span class="key"><i style="background:var(--hdr)"></i>Cheapest</span><span class="key"><i style="background:var(--silver)"></i>Median</span>
     </div>
     <div class="fig" id="chart"></div>
-    <p class="small" id="other"></p>
+    <div id="other"></div>
 
     <h3>Targets</h3>
     <div class="row">
@@ -333,16 +334,17 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},prof:'',psort:'skill',pall:true,pgood:false}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
   c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
-  if(v.wsort&&['item','min','med','v7','qty','spd','sig'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
+  c.cmp=!!v.cmp;if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
+let PO=new Map(),POok=false;
 let C=load(),P=new Map(),SIG=new Map(),first=true,detail=null,mode='',busy=false,last=0,next=0,err='',cd={price:'',qty:'20',dep:''},gen=0;
 const mid=(m=C.mk)=>`forever.${m.s}.${m.f}.${m.r}`;
 const mlabel=(m=C.mk)=>`${m.r.toUpperCase()} · ${RS[m.s]} · ${FS[m.f]}`;
@@ -388,7 +390,7 @@ function tick(){if(busy)return;if(err){status(err,'warn');return}if(!last)return
   const scan=Math.max(0,...[...P.values()].map(r=>r.at||0));
   status(`Live from AHledger · ${scan?`market scanned ${ago(scan)}`:`updated ${clock(last)}`} · next update in ${s}s`,'live')}
 async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const my=++gen,m=mid(),ids=C.items.map(i=>i.id);status('Updating from AHledger…','live');let wait=EVERY;
-  try{const r=ids.length?await prices(m,ids):new Map();if(my!==gen)return;P=r;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
+  try{const[r,o]=ids.length?await Promise.all([prices(m,ids),prices(mid(other()),ids).catch(()=>null)]):[new Map(),new Map()];if(my!==gen)return;P=r;PO=o||new Map();POok=!!o;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
     await enrich(m,r);if(my!==gen)return;debug();wait=Math.max(EVERY,Math.ceil((ids.length+4)/25*60))}
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
@@ -408,20 +410,37 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   $('#mkname').textContent=mlabel();$('#al').setAttribute('aria-pressed',String(C.notify));$('#al').textContent=C.notify?'Alerts on':'Alerts off';
   $('#attr').href=`https://ahledger.com/markets/forever/${C.mk.s}/${C.mk.f}/${C.mk.r}`;
   const pr={buy:0,sell:1,low:2,high:3,hold:4,wait:5,none:6};
-  const val=(x,k)=>{const r=x.r,p=r&&(r.min??r.med);return k==='min'?p:k==='med'?r&&r.med:k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
+  const HM=C.mk.f==='horde'?P:PO,AM=C.mk.f==='horde'?PO:P,pp=x=>x&&(x.min??x.med),hOk=C.mk.f==='horde'||POok,aOk=C.mk.f==='alliance'||POok;
+  const KEYS=C.cmp?['item','fh','fa','best','sig']:['item','min','med','v7','qty','spd','sig'];
+  if(!KEYS.includes(C.wsort.k))C.wsort={k:'sig',dir:'asc'};
+  const cols=C.cmp?[['item','Item',''],['fh','Horde','num'],['fa','Alliance','num'],['best','Cheapest at','num'],['sig','Signal','']]:[['item','Item',''],['min','Cheapest','num'],['med','Median','num'],['v7','vs 7d','num'],['qty','Listed','num'],['spd','Sold/day','num'],['sig','Signal','']];
+  $('#wh').innerHTML='<tr>'+cols.map(([k,l,c])=>`<th class="${c}" data-s="${k}"><button class="sh" data-s="${k}">${l}</button></th>`).join('')+'</tr>';
+  const opts=C.cmp?[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['fh:asc','Horde cheapest, low to high'],['fa:asc','Alliance cheapest, low to high'],['best:desc','Biggest price gap between factions']]
+    :[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['min:asc','Cheapest, low to high'],['min:desc','Cheapest, high to low'],['med:desc','Median, high to low'],['v7:asc','Most under 7-day median'],['v7:desc','Most over 7-day median'],['qty:desc','Most listed'],['spd:desc','Most sold per day']];
+  $('#wsel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+  $$('#vw .chip').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v==='cmp')===C.cmp)));
+  const val=(x,k)=>{const r=x.r,p=pp(r);if(k==='fh')return pp(x.h);if(k==='fa')return pp(x.a);if(k==='best'){const h=pp(x.h),a=pp(x.a);return h!=null&&a!=null?Math.abs(h-a)/Math.min(h,a):null}
+    return k==='min'?p:k==='med'?r&&r.med:k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
   const{k:sk,dir}=C.wsort,sg=dir==='desc'?-1:1,byName=(a,b)=>a.it.name.localeCompare(b.it.name);
-  const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,sg:signal(it,r)}}).sort((a,b)=>{
+  const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,h:HM.get(String(it.id)),a:AM.get(String(it.id)),sg:signal(it,r)}}).sort((a,b)=>{
     if(sk==='item')return sg*byName(a,b);if(sk==='sig')return sg*(pr[a.sg[0]]-pr[b.sg[0]])||byName(a,b);
     const x=val(a,sk),y=val(b,sk);if(x==null&&y==null)return byName(a,b);if(x==null)return 1;if(y==null)return -1;return sg*(x-y)||byName(a,b)});
   $$('.wl th[data-s]').forEach(th=>{if(th.dataset.s===sk)th.setAttribute('aria-sort',dir==='desc'?'descending':'ascending');else th.removeAttribute('aria-sort')});
   const wv=sk+':'+dir;if([...$('#wsel').options].some(o=>o.value===wv))$('#wsel').value=wv;
   if(!item(C.sel))C.sel=rows[0]?rows[0].it.id:null;
   const cnt=k=>rows.filter(x=>x.sg[0]===k).length,b=cnt('buy'),s=cnt('sell'),l=cnt('low');
-  $('#sum').innerHTML=!last?'Loading live prices…':[b?`<b>${b} to buy</b>`:'',s?`<b>${s} to sell</b>`:'',l?`${l} cheap against their week`:''].filter(Boolean).join(' · ')||'Nothing past your targets right now.';
+  const cheaper=f=>rows.filter(x=>{const h=pp(x.h),a=pp(x.a);return h!=null&&a!=null&&(f==='h'?h<a:a<h)}).length,one=rows.filter(x=>(pp(x.h)==null)!==(pp(x.a)==null)).length;
+  if(C.cmp&&last)$('#sum').innerHTML=(POok?`<span class="fh">${cheaper('h')} cheaper on Horde</span> · <span class="fa">${cheaper('a')} cheaper on Alliance</span>${one?` · ${one} listed on one side only`:''}`:`Couldn't load the ${FS[other().f]} prices right now.`)+' · <span class="mute">Blackwater isn\'t tracked by AHledger</span>';
+  else $('#sum').innerHTML=!last?'Loading live prices…':[b?`<b>${b} to buy</b>`:'',s?`<b>${s} to sell</b>`:'',l?`${l} cheap against their week`:''].filter(Boolean).join(' · ')||'Nothing past your targets right now.';
   const loading=!last&&!err;
-  $('#wl').innerHTML=rows.length?rows.map(({it,r,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
+  const fcell=(x,ok,lab)=>`<td class="num" data-l="${lab}">${loading?'…':!ok?'<span class="mute">Couldn\'t load</span>':pp(x)!=null?`${money(pp(x))}<span class="sub2">${nfmt(x.qty)} listed</span>`:'<span class="mute">Not listed</span>'}</td>`;
+  const atc=(h,a)=>{const hp=pp(h),ap=pp(a);if(loading)return'…';if(!POok)return'<span class="mute">—</span>';if(hp==null&&ap==null)return'<span class="mute">Not listed</span>';if(ap==null)return'<span class="fh">Only Horde</span>';if(hp==null)return'<span class="fa">Only Alliance</span>';if(hp===ap)return'Same price';
+    return hp<ap?`<span class="fh">Horde</span><span class="sub2">${Math.round((ap-hp)/ap*100)}% less</span>`:`<span class="fa">Alliance</span><span class="sub2">${Math.round((hp-ap)/hp*100)}% less</span>`};
+  const nameCell=it=>`<td><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button></td>`,sigCell=sg=>`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
+  $('#wl').innerHTML=rows.length?rows.map(({it,r,h,a,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
+    if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg)}</tr>`;
     return`<tr class="${it.id===C.sel?'on':''}"><td><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button></td><td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Median">${loading?'…':money(r&&r.med)}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
-    :`<tr><td colspan="7" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
+    :`<tr><td colspan="${cols.length}" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
   renderDetail()}
 
 async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetail();return}const m=mid(),tag=m+'|'+it.id+'|'+C.range;
@@ -430,7 +449,6 @@ async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetai
     d.series=(Array.isArray(j.series)?j.series:[]).map(p=>({t:Date.parse(p.t),min:num(p.min),med:num(p.median)})).filter(p=>p.t&&(p.min!=null||p.med!=null)).sort((a,b)=>a.t-b.t);
     const u=j.attribution&&j.attribution.url;if(typeof u==='string'&&u.startsWith('https://ahledger.com/'))d.url=u;
     if(!P.get(String(it.id))&&(f.min!=null||f.med!=null))P.set(String(it.id),f)}catch{d.fail=true}
-  try{const o=await prices(mid(other()),[it.id]);d.other=o.get(String(it.id))||null}catch{d.other=false}
   if(tag===mid()+'|'+C.sel+'|'+C.range){detail=d;renderDetail()}}
 
 function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forEach(e=>e.style.display=on?'':'none');
@@ -442,8 +460,11 @@ function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forE
   $('#imeta').innerHTML=`${r&&r.min!=null?'Cheapest listing':'Median price'} in ${esc(mlabel())}${d&&d.at?` · scanned ${esc(ago(d.at))}${d.src?' ('+esc(d.src)+')':''}`:''} · <a href="${esc(url)}" rel="nofollow" target="_blank">Prices from AHledger</a>`;
   $('#ifigs').innerHTML=[['Median',money(r&&r.med)],['7-day median',money(r&&r.m7)],['30-day median',money(r&&r.m30)],['Units listed',nfmt(r&&r.qty)],['Sold per day',nfmt(r&&r.spd)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
   $$('#rng .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===C.range)));
-  const o=d&&d.other,of=FS[other().f];
-  $('#other').innerHTML=!d||o===undefined?'':o===false?`<span class="mute">Couldn't load the ${of} price right now.</span>`:o&&(o.min??o.med)!=null?`${of} side: ${money(o.min??o.med)}${p?` (${pct(((o.min??o.med)-p)/p)} vs here)`:''}. Separate market, so you can't buy there and sell here.`:`<span class="mute">No ${of} price for this item yet.</span>`;
+  const wr=[['horde',(C.mk.f==='horde'?P:PO).get(String(it.id)),C.mk.f==='horde'||POok],['alliance',(C.mk.f==='alliance'?P:PO).get(String(it.id)),C.mk.f==='alliance'||POok]];
+  $('#other').innerHTML=`<h3>Where it's listed</h3><div class="scroll" style="margin:0"><table class="rtab wtab"><thead><tr><th>Auction house</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">Listed</th></tr></thead><tbody>`+
+    wr.map(([f,x,ok])=>`<tr class="${f===C.mk.f?'me':''}"><td><span class="${f==='horde'?'fh':'fa'}">${FS[f]}</span>${f===C.mk.f?' <span class="mute small">(selected)</span>':''}</td>${!ok?'<td class="num mute" colspan="3">Couldn\'t load</td>':x&&(x.min??x.med)!=null?`<td class="num">${money(x.min)}</td><td class="num">${money(x.med)}</td><td class="num">${nfmt(x.qty)}</td>`:'<td class="num mute" colspan="3">Not listed</td>'}</tr>`).join('')+
+    `<tr><td>Blackwater <span class="mute small">(neutral)</span></td><td class="num mute" colspan="3">Not tracked by AHledger</td></tr></tbody></table></div>
+    <p class="small mute">Each faction's three capitals share one auction house. You can buy from your own faction's house or from Blackwater in Booty Bay, Gadgetzan and Everlook, but not from the other faction's.</p>`;
   for(const[id,v]of[['#tb',it.buy],['#ts',it.sell]])if(document.activeElement!==$(id))$(id).value=mtxt(v);
   $('#tk').value=it.kind;if(document.activeElement!==$('#cc'))$('#cc').value=C.cut;
   calc();draw()}
@@ -479,7 +500,8 @@ $('#rf').addEventListener('click',()=>{busy=false;refresh()});
 $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist();render();return}
   if(!('Notification'in window)){$('#st').textContent='This browser can\'t show alerts. On iPhone, add the app to your Home Screen first.';return}
   let p='denied';try{p=await Notification.requestPermission()}catch{}C.notify=p==='granted';persist();render();if(!C.notify)status('Alerts are blocked for this site in your browser settings.','warn')});
-const FIRST={item:'asc',min:'asc',med:'desc',v7:'asc',qty:'desc',spd:'desc',sig:'asc'};
+const FIRST={item:'asc',min:'asc',med:'desc',v7:'asc',qty:'desc',spd:'desc',sig:'asc',fh:'asc',fa:'asc',best:'desc'};
+$('#vw').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const c=b.dataset.v==='cmp';if(c===C.cmp)return;C.cmp=c;persist();render()});
 $('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;const k=b.dataset.s;
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
 $('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});

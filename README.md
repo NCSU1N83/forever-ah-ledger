@@ -13,6 +13,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Sell calculator:** what you keep after the auction house cut, with a suggested list price (match the cheapest for commodities, 1c under for gear)
 - **Professions:** every recipe for a profession with its materials, material cost, what the result sells for after the 5% cut, margin and profit per day. Sort by skill, margin, profit or cost, search by recipe or material, and add a result or its materials to your watchlist in one tap.
 - **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
+- **Horde vs Alliance:** switch the watchlist to compare both factions side by side (cheapest, units listed, and which side is cheaper). Each item also shows where it's listed. Blackwater, the neutral house, isn't tracked by AHledger, so it can't be shown.
 - **Looks like the game:** item icons, names coloured by quality, and a tooltip-style dark theme
 - **Add any item** by name, AHledger item link or item ID
 - **Move your watchlist** between devices with Copy settings and Paste settings
