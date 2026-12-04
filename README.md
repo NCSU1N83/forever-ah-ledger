@@ -11,9 +11,10 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Alerts:** optional browser notifications when an item crosses one of your targets (while the page is open). The tab title also shows how many items have hit a target.
 - **Item view:** 24-hour or 7-day price chart (cheapest and median), when the market was last scanned, and the other faction's price
 - **Sell calculator:** what you keep after the auction house cut, with a suggested list price (match the cheapest for commodities, 1c under for gear)
+- **Best crafts today:** set your professions and skill levels once, and the app ranks what you can make for the most profit per day, best margin or best return on materials. Risky picks (unpriced materials, thin margins, slow sellers) are hidden by default, and the rest are tagged when the market is flooded, the price has spiked above its 7-day median, or the recipe comes from a drop or vendor.
 - **Professions:** every recipe for a profession with its materials, material cost, what the result sells for after the 5% cut, margin and profit per day. Sort by skill, margin, profit or cost, search by recipe or material, and add a result or its materials to your watchlist in one tap.
 - **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
-- **Horde vs Alliance:** switch the watchlist to compare both factions side by side (cheapest, units listed, and which side is cheaper). Each item also shows where it's listed. Blackwater, the neutral house, isn't tracked by AHledger, so it can't be shown.
+- **Horde vs Alliance:** switch the watchlist to compare both factions side by side (cheapest, units listed, and which side is cheaper). Each item also shows where it's listed. Blackwater, the neutral house, isn't tracked by AHledger, so the app links to the item's wow.gg page instead.
 - **Looks like the game:** item icons, names coloured by quality, and a tooltip-style dark theme
 - **Add any item** by name, AHledger item link or item ID
 - **Move your watchlist** between devices with Copy settings and Paste settings

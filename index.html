@@ -247,12 +247,34 @@ h2{font-size:24px}}
 .rtab tfoot td{font-weight:700;border-bottom:0}
 .rbody .row{align-items:center}
 .more{display:block;margin:12px auto 0}
+.best{border:1px solid #5a4320;border-radius:8px;padding:14px;margin:14px 0 18px;background:rgba(255,209,0,.04)}
+.best .hd{align-items:center}
+.cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 20px;margin:8px 0 12px}
+.cfr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cfr .sk{width:88px;flex:none}
+.rk{background:#ffd100;color:#1a1000}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--mut)}
+.tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
+.tag.risk{color:var(--neg);border-color:#8a3a35}
+.all{margin:4px 0 8px}
+@media(max-width:600px){#bl .rc summary{grid-template-columns:minmax(0,1fr)}#bl .mg{text-align:left;display:flex;gap:8px;align-items:baseline}#bl .mg strong{display:inline}.best{padding:12px 10px}}
 @media(max-width:600px){.rtab{font-size:13px}.mg strong{font-size:16px}}
 </style>
 <section class="wrap" id="crafting">
   <div class="prof card">
     <div class="hd"><h2>Professions</h2><span class="mute small" id="pmk"></span></div>
-    <p class="sum" id="psum">Pick a profession to see everything it can craft, with material costs and margins.</p>
+    <p class="small mute" style="margin:4px 0 0">What you can make for a profit right now, and every recipe's material cost.</p>
+    <div class="best">
+      <div class="hd"><h3 style="margin:0">Best crafts today</h3><button class="chip" id="bcf" aria-expanded="false">My professions</button></div>
+      <div id="bcfg" hidden><p class="small mute">Tick the professions you have and enter your skill in each. Only recipes you can already make are ranked.</p><div class="cfg" id="bcl"></div><button class="btn" id="bsv">Save</button></div>
+      <div class="chips" id="bso" role="group" aria-label="Rank by"><button class="chip" data-b="ppd">Profit per day</button><button class="chip" data-b="margin">Best margin</button><button class="chip" data-b="roi">Best return %</button></div>
+      <label class="chk"><input type="checkbox" id="brk"> Include risky picks</label>
+      <p class="sum" id="bsum"></p>
+      <ol class="rlist" id="bl"></ol>
+      <p class="small mute" id="bnote"></p>
+    </div>
+    <h3 class="all">All recipes by profession</h3>
     <div class="pchips" id="pch" role="group" aria-label="Profession"></div>
     <div class="ptools">
       <input type="search" id="pq" placeholder="Search recipes or materials" aria-label="Search recipes or materials" autocomplete="off">
@@ -260,6 +282,7 @@ h2{font-size:24px}}
       <label class="chk"><input type="checkbox" id="pa"> Include recipes with unpriced materials</label>
       <label class="chk"><input type="checkbox" id="pg"> Profitable only</label>
     </div>
+    <p class="sum" id="psum"></p>
     <ul class="rlist" id="rl"></ul>
     <button class="btn ghost more" id="pmore" hidden>Show more recipes</button>
     <p class="small mute" id="pnote"></p>
@@ -334,12 +357,14 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
   c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
+  if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
+  if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;
   c.cmp=!!v.cmp;if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
@@ -463,7 +488,7 @@ function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forE
   const wr=[['horde',(C.mk.f==='horde'?P:PO).get(String(it.id)),C.mk.f==='horde'||POok],['alliance',(C.mk.f==='alliance'?P:PO).get(String(it.id)),C.mk.f==='alliance'||POok]];
   $('#other').innerHTML=`<h3>Where it's listed</h3><div class="scroll" style="margin:0"><table class="rtab wtab"><thead><tr><th>Auction house</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">Listed</th></tr></thead><tbody>`+
     wr.map(([f,x,ok])=>`<tr class="${f===C.mk.f?'me':''}"><td><span class="${f==='horde'?'fh':'fa'}">${FS[f]}</span>${f===C.mk.f?' <span class="mute small">(selected)</span>':''}</td>${!ok?'<td class="num mute" colspan="3">Couldn\'t load</td>':x&&(x.min??x.med)!=null?`<td class="num">${money(x.min)}</td><td class="num">${money(x.med)}</td><td class="num">${nfmt(x.qty)}</td>`:'<td class="num mute" colspan="3">Not listed</td>'}</tr>`).join('')+
-    `<tr><td>Blackwater <span class="mute small">(neutral)</span></td><td class="num mute" colspan="3">Not tracked by AHledger</td></tr></tbody></table></div>
+    `<tr><td>Blackwater <span class="mute small">(neutral)</span></td><td class="num" colspan="3"><span class="mute">Not tracked by AHledger</span> · <a href="https://wow.gg/auction-house/forever/item/${it.id}/${slug(it.name)}" target="_blank" rel="noopener">Check on wow.gg</a></td></tr></tbody></table></div>
     <p class="small mute">Each faction's three capitals share one auction house. You can buy from your own faction's house or from Blackwater in Booty Bay, Gadgetzan and Everlook, but not from the other faction's.</p>`;
   for(const[id,v]of[['#tb',it.buy],['#ts',it.sell]])if(document.activeElement!==$(id))$(id).value=mtxt(v);
   $('#tk').value=it.kind;if(document.activeElement!==$('#cc'))$('#cc').value=C.cut;
@@ -495,7 +520,7 @@ function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const it
     `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--hdr)" stroke="#000" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text></svg>`}
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
-$$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();if(typeof loadCraft==='function'){shown=60;openR.clear();loadCraft()}}));
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();if(typeof loadCraft==='function'){shown=60;openR.clear();loadCraft();loadBest()}}));
 $('#rf').addEventListener('click',()=>{busy=false;refresh()});
 $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist();render();return}
   if(!('Notification'in window)){$('#st').textContent='This browser can\'t show alerts. On iPhone, add the app to your Home Screen first.';return}
@@ -580,20 +605,71 @@ function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#p
   rs.sort(by[C.psort]);
   const good=d.recipes.filter(r=>r.margin>0&&!r.unp),best=[...good].sort(by.margin)[0];
   sum.innerHTML=`<b>${d.recipes.length} ${esc(plabel(C.prof))} recipe${d.recipes.length===1?'':'s'}</b> · ${good.length} profitable`+(best?` · best margin: ${esc(best.name)} <span class="up">+${money(best.margin)}</span>`:'')+(rs.length!==d.recipes.length?` · showing ${rs.length}`:'');
-  const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
-  L.innerHTML=rs.length?rs.slice(0,shown).map(r=>{const pc=r.margin!=null&&r.cost?r.margin/r.cost:null;
-    return`<li><details class="rc" data-k="${esc(r.k)}"${openR.has(r.k)?' open':''}><summary><div><div class="rn"><span class="lvl">${r.skill??'—'}</span>${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
-      <div class="rm"><span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}</div></div>
-      <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin)}</strong><span class="small mute">${r.unp?'before unpriced':pc==null?'margin':pct(pc)}</span></div></summary>
-      <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
-      ${r.reag.map(g=>`<tr><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">Material cost</td><td class="num">${money(r.cost)}</td></tr><tr><td colspan="3">Result sells for${r.qmax>1?` (×${yl(r)})`:''}, after 5% cut</td><td class="num">${money(r.net)}</td></tr><tr><td colspan="3">Margin per craft${r.unp?', before unpriced materials':''}</td><td class="num ${r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':money(r.margin)}</td></tr></tfoot></table></div>
-      <p class="small mute">${[r.price!=null?`${esc(r.rname)} sells for ${mtxt(r.price)} each`:'',r.ppd>0&&!r.unp?`about ${mtxt(Math.round(r.ppd))} profit a day at current sales`:'',r.acq?`learned from ${esc(r.acq.toLowerCase())}`:''].filter(Boolean).join(' · ')}</p>
-      <div class="row">${r.rid?`<button class="btn ghost" data-w="${r.rid}" data-n="${esc(r.rname)}">Watch ${esc(r.rname)}</button>`:''}${r.reag.some(g=>g.id)?`<button class="btn ghost" data-wr="${esc(r.k)}">Watch materials</button>`:''}${r.url?`<a href="${esc(r.url)}" rel="nofollow" target="_blank" class="small">On AHledger</a>`:''}</div></div></details></li>`}).join('')
+  L.innerHTML=rs.length?rs.slice(0,shown).map(r=>rowHTML(r)).join('')
     :`<li class="empty">${q||C.pgood?'No recipes match.':'AHledger has no priced recipes for this profession in this market yet. Try including recipes with unpriced materials.'}</li>`;
   $('#pmore').hidden=rs.length<=shown;$('#pmore').textContent=`Show ${Math.min(60,rs.length-shown)} more of ${rs.length-shown}`;
   const page=d.page||`https://ahledger.com/crafting?market=${encodeURIComponent(mid().replace(/\./g,'/'))}&profession=${encodeURIComponent(C.prof)}`;
   note.innerHTML=`${d.asOf?`Prices as of ${esc(clock(d.asOf))} (${esc(ago(d.asOf))}). `:''}Margins assume you buy every material at today's prices and sell the result after the 5% cut. ${d.notes?esc(d.notes)+' ':''}<a href="${esc(page)}" rel="nofollow" target="_blank">Crafting prices from AHledger</a>.`}
+
+const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
+function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.margin/r.cost:null,ok=(rank?'b:':'')+r.k;
+  const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
+  const meta=e?`<span>Profit/day <b>${money(e.ppd)}</b></span><span>Margin <b>${money(r.margin)}</b> ${pct(e.roi)}</span><span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.skill??''}</span>`
+    :`<span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
+  const tags=e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
+  let big,lab;if(e&&C.bsort==='ppd'){big=money(e.ppd);lab='profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{big=r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin);lab=r.unp?'before unpriced':pc==null?'margin':pct(pc)}
+  return`<li><details class="rc" data-k="${esc(ok)}"${openR.has(ok)?' open':''}><summary><div><div class="rn">${head}${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
+      <div class="rm">${meta}</div>${tags}</div>
+      <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${big}</strong><span class="small mute">${lab}</span></div></summary>
+      <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
+      ${r.reag.map(g=>`<tr><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="3">Material cost</td><td class="num">${money(r.cost)}</td></tr><tr><td colspan="3">Result sells for${r.qmax>1?` (×${yl(r)})`:''}, after 5% cut</td><td class="num">${money(r.net)}</td></tr><tr><td colspan="3">Margin per craft${r.unp?', before unpriced materials':''}</td><td class="num ${r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':money(r.margin)}</td></tr></tfoot></table></div>
+      <p class="small mute">${[r.price!=null?`${esc(r.rname)} sells for ${mtxt(r.price)} each`:'',r.ppd>0&&!r.unp?`about ${mtxt(Math.round(r.ppd))} profit a day if you supplied all of today's sales`:'',r.acq?`learned from ${esc(r.acq.toLowerCase())}`:''].filter(Boolean).join(' · ')}</p>
+      <div class="row">${r.rid?`<button class="btn ghost" data-w="${r.rid}" data-n="${esc(r.rname)}">Watch ${esc(r.rname)}</button>`:''}${r.reag.some(g=>g.id)?`<button class="btn ghost" data-wr="${esc(r.k)}">Watch materials</button>`:''}${r.url?`<a href="${esc(r.url)}" rel="nofollow" target="_blank" class="small">On AHledger</a>`:''}</div></div></details></li>`}
+
+/* ---------- Best crafts today ---------- */
+const RIDX=new Map(),BC=new Map();let BEST={tag:'',at:0,list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null},bopen=false;
+const tipPath=m=>mode==='slash'?m.replace(/\./g,'/'):m;
+async function getCraft(prof){const key=mid()+'|'+prof,c=BC.get(key);if(c&&Date.now()-c.at<9e5)return c.data;
+  const d=normCraft(await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}&all=1`));d.recipes.forEach(r=>{r.prof=prof});BC.set(key,{at:Date.now(),data:d});return d}
+function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),qty=inf?inf.qty:null,roi=r.cost?r.margin/r.cost:null,ppd=r.ppd??(r.margin!=null&&spd!=null?r.margin*spd:null),tags=[],why=[];
+  if(r.unp)why.push('unpriced materials');if(roi!=null&&roi<.05)why.push('margin under 5%');if(r.margin!=null&&r.margin<50)why.push('margin under 50c');if(spd!=null&&spd<1)why.push('sells less than once a day');
+  const days=qty!=null&&spd?qty/spd:null;if(days!=null&&days>3)tags.push(['flood',`Flooded: ${days>99?'99+':Math.round(days)} days of stock listed`]);
+  const m7=BEST.spike.get(r.rid);if(m7&&r.price!=null&&r.price>m7*1.3)tags.push(['spike',`Price spike: ${pct((r.price-m7)/m7)} vs 7-day median`]);
+  if(r.acq&&!/trainer/i.test(r.acq))tags.push(['drop',`Recipe from ${r.acq.toLowerCase()}`]);
+  return{r,spd,qty,roi,ppd,tags,why,risky:why.length>0}}
+function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?e.r.margin:C.bsort==='roi'?e.roi:e.ppd;
+  return BEST.list.filter(r=>r.margin>0).map(evalR).sort((a,b)=>(v(b)??-1e15)-(v(a)??-1e15))}
+async function loadBest(){const my=C.my.slice(),tag=mid()+'|'+JSON.stringify(my);
+  if(!my.length){BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();return}
+  BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();
+  const all=[];let fails=0,asOf=0;
+  for(const x of my){try{const d=await getCraft(x.p);asOf=Math.max(asOf,d.asOf||0);all.push(...d.recipes.filter(r=>r.skill==null||r.skill<=x.s))}catch{fails++}}
+  if(BEST.tag!==tag)return;
+  if(fails&&!all.length){BEST.err='Couldn\'t load recipes from AHledger. Trying again shortly.';renderBest();return}
+  BEST.list=all;BEST.asOf=asOf||null;renderBest();
+  const rids=[...new Set(all.filter(r=>r.margin>0&&r.rid).map(r=>r.rid))].slice(0,200);
+  for(let i=0;i<rids.length;i+=100){try{const t=parseTip(await getJ(`${API}/tooltip/${tipPath(mid())}?items=${rids.slice(i,i+100).join(',')}`));t.forEach((v,k)=>BEST.info.set(+k,v))}catch(e){if(e.status===429)break}}
+  if(BEST.tag!==tag)return;renderBest();
+  for(const e of ranked().filter(e=>!e.risky).slice(0,6)){if(!e.r.rid)continue;try{const f=fromPrices(await getJ(`${API}/prices/${mid()}/${e.r.rid}?range=24h`));if(f.m7)BEST.spike.set(e.r.rid,f.m7)}catch(x){if(x.status===429)break}}
+  if(BEST.tag===tag){BEST.checked=true;renderBest()}}
+function renderCfg(){$('#bcl').innerHTML=(PROFS||PDEF).map(p=>{const m=C.my.find(x=>x.p===p);return`<div class="cfr"><label class="chk"><input type="checkbox" data-cp="${esc(p)}"${m?' checked':''}> ${esc(plabel(p))}</label><input class="sk" type="number" inputmode="numeric" min="1" max="450" value="${m?m.s:300}" data-cs="${esc(p)}" aria-label="${esc(plabel(p))} skill"></div>`}).join('')}
+function renderBest(){$$('#bso .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.b===C.bsort)));$('#brk').checked=C.brisk;
+  const n=C.my.length,show=bopen||!n;$('#bcf').textContent=n?`My professions (${n})`:'Set my professions';$('#bcf').setAttribute('aria-expanded',String(show));$('#bcfg').hidden=!show;if(show&&!$('#bcl').children.length)renderCfg();
+  const sum=$('#bsum'),L=$('#bl'),note=$('#bnote');
+  if(!n){sum.textContent='Pick your professions and skill levels to see the most profitable things you can make right now.';L.innerHTML='';note.textContent='';return}
+  const names=C.my.map(x=>`${plabel(x.p)} ${x.s}`).join(', ');
+  if(BEST.err){sum.textContent=BEST.err;L.innerHTML='';note.textContent='';return}
+  if(!BEST.list){sum.textContent=`Pricing recipes for ${names}…`;L.innerHTML='';note.textContent='';return}
+  const all=ranked(),safe=all.filter(e=>!e.risky),list=(C.brisk?all:safe).slice(0,15);
+  sum.innerHTML=list.length?`<b>Top ${list.length}</b> ${C.brisk?`(${safe.length} safe, ${all.length-safe.length} risky)`:`of ${safe.length} safe pick${safe.length===1?'':'s'}`} in ${esc(mlabel())} for ${esc(names)}`:`Nothing you can make clears the bar in ${esc(mlabel())} right now.${C.brisk?'':' Try including risky picks.'}`;
+  L.innerHTML=list.map((e,i)=>rowHTML(e.r,e,i+1)).join('');
+  note.innerHTML=`${BEST.asOf?`Prices as of ${esc(clock(BEST.asOf))} (${esc(ago(BEST.asOf))}). `:''}Profit per day assumes you supply all of the item's daily sales, so your real share will be smaller. ${C.brisk?'':'Hidden: recipes with unpriced materials, margins under 5% or 50c, and items that sell less than once a day. '}${BEST.checked?'':'Checking top picks against their 7-day median…'}`}
+$('#bcf').addEventListener('click',()=>{bopen=!bopen;if(bopen)renderCfg();renderBest()});
+$('#bsv').addEventListener('click',()=>{const my=[];$$('#bcl [data-cp]').forEach(c=>{if(!c.checked)return;const p=c.dataset.cp,s=parseInt($(`#bcl [data-cs="${CSS.escape(p)}"]`).value,10);my.push({p,s:Math.max(1,Math.min(450,s||300))})});
+  C.my=my;persist();bopen=false;renderBest();loadBest()});
+$('#bso').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;C.bsort=b.dataset.b;persist();renderBest()});
+$('#brk').addEventListener('change',()=>{C.brisk=$('#brk').checked;persist();renderBest()});
 
 function watch(list){let n=0;for(const[id,name]of list){if(!id||item(id))continue;if(C.items.length>=100)break;C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'});n++}
   if(n){persist();render();busy=false;refresh()}return n}
@@ -603,15 +679,16 @@ $('#pa').addEventListener('change',()=>{C.pall=$('#pa').checked;persist();loadCr
 $('#pg').addEventListener('change',()=>{C.pgood=$('#pg').checked;persist();renderCraft()});
 $('#pq').addEventListener('input',()=>{shown=60;renderCraft()});
 $('#pmore').addEventListener('click',()=>{shown+=60;renderCraft()});
-$('#rl').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.rc'))d.open?openR.add(d.dataset.k):openR.delete(d.dataset.k)},true);
-$('#rl').addEventListener('click',e=>{const w=e.target.closest('[data-w],[data-wr]');if(!w)return;let n=0;
-  if(w.dataset.w)n=watch([[+w.dataset.w,w.dataset.n]]);else{const r=CR.data&&CR.data.recipes.find(x=>x.k===w.dataset.wr);if(r)n=watch(r.reag.filter(g=>g.id).map(g=>[g.id,g.name]))}
+$('#crafting').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.rc'))d.open?openR.add(d.dataset.k):openR.delete(d.dataset.k)},true);
+$('#crafting').addEventListener('click',e=>{const w=e.target.closest('[data-w],[data-wr]');if(!w)return;let n=0;
+  if(w.dataset.w)n=watch([[+w.dataset.w,w.dataset.n]]);else{const r=RIDX.get(w.dataset.wr);if(r)n=watch(r.reag.filter(g=>g.id).map(g=>[g.id,g.name]))}
   w.textContent=n?`Added ${n} to watchlist`:'Already on your watchlist';w.disabled=true});
-setInterval(()=>{if(C.prof&&CR.data&&document.visibilityState==='visible'&&Date.now()-CR.at>9e5)loadCraft(true);if(CR.err&&C.prof&&Date.now()-CR.at>6e4)loadCraft(true)},3e4);
+setInterval(()=>{if(C.prof&&CR.data&&document.visibilityState==='visible'&&Date.now()-CR.at>9e5)loadCraft(true);if(CR.err&&C.prof&&Date.now()-CR.at>6e4)loadCraft(true);
+  if(C.my.length&&document.visibilityState==='visible'&&(Date.now()-BEST.at>9e5||(BEST.err&&Date.now()-BEST.at>6e4)))loadBest()},3e4);
 
 render();
 refresh();
-renderProfs();loadProfs().then(()=>loadCraft());
+renderProfs();renderBest();loadProfs().then(()=>{renderCfg();loadCraft();loadBest()});
 }
 </script>
 </body>
