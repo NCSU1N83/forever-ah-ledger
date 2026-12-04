@@ -185,6 +185,8 @@ h2{font-size:24px}}
 .lines li:last-child{border-bottom:0}
 #rm{margin-top:16px}
 #item{container-type:inline-size}
+#ity{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (min-width:520px){#ity{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container (max-width:620px){.calc{grid-template-columns:minmax(0,1fr)}.calc .row label{flex:1 1 140px}}
 @media(max-width:600px){.calc{grid-template-columns:minmax(0,1fr)}}
 .res .lines li>span:first-child{min-width:0}
@@ -195,6 +197,9 @@ h2{font-size:24px}}
     <div class="hd"><h2 id="iname">Pick an item</h2><span class="nmw"><span id="isig"></span><button class="unpin" id="pinb" type="button"></button></span></div>
     <div class="big" id="iprice"></div>
     <p class="mute small" id="imeta"></p>
+    <h3 style="margin:14px 0 0">Typical cheapest price</h3>
+    <div class="figs" id="ity"></div>
+    <p class="mute small" style="margin-top:-4px">The middle of the cheapest prices seen in each scan over that time. Gear sells from the cheapest up, so this is the best guide to what an item actually sells for. AHledger has no record of real sale prices.</p>
     <div class="figs" id="ifigs"></div>
     <div class="chips" id="rng">
       <button class="chip" data-r="24h">24 hours</button><button class="chip" data-r="7d">7 days</button>
@@ -381,7 +386,7 @@ function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
   if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
   if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;{const k=parseInt(v.bcap,10);if(k>=1&&k<=1000)c.bcap=k}
-  c.cmp=!!v.cmp;if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
+  c.cmp=!!v.cmp;if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','ty','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k==='med'?'ty':v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
@@ -410,7 +415,11 @@ function parseTip(j){const out=new Map();let L=j;
   if(L&&!Array.isArray(L)&&typeof L==='object')for(const k of['items','data','results','prices','tooltips'])if(L[k]&&typeof L[k]==='object'){L=L[k];break}
   const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;meta(id,typeof f.icon==='string'?f.icon:null,qual(f.quality??f.qualitytype??f.qualityname));const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
   if(Array.isArray(L))L.forEach(o=>add(o));else if(L&&typeof L==='object')for(const[k,o]of Object.entries(L))add(o,k);return out}
-function fromPrices(j){const l=j&&j.latest||{};if(j&&j.item)meta(num(j.item.id),typeof j.item.icon==='string'?j.item.icon:null,qual(j.item.quality));return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:''}}
+const TW=[24,12,6,3];
+function typ(series){const s=(Array.isArray(series)?series:[]).map(p=>({t:Date.parse(p&&p.t),v:num(p&&p.min)})).filter(p=>p.t&&p.v!=null);if(!s.length)return null;
+  const end=Math.max(...s.map(p=>p.t)),o={};
+  for(const h of TW){const v=s.filter(p=>p.t>end-h*36e5).map(p=>p.v).sort((a,b)=>a-b),n=v.length;o[h]=n?{v:Math.round(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2),n}:null}return o}
+function fromPrices(j){const l=j&&j.latest||{};if(j&&j.item)meta(num(j.item.id),typeof j.item.icon==='string'?j.item.icon:null,qual(j.item.quality));return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:'',ty:typ(j&&j.series)}}
 
 async function prices(m,ids){const out=new Map(),tries=mode==='each'?[]:mode?[mode]:['dot','slash'];let shape=false;
   for(const t of tries){try{const j=await getJ(`${API}/tooltip/${t==='dot'?m:m.replace(/\./g,'/')}?items=${ids.join(',')}`);RAW=`tooltip (${t}):\n`+JSON.stringify(j,null,1).slice(0,3000);const r=parseTip(j);if(r.size){mode=t;return r}shape=true}catch(e){if(e.status===429)throw e}}
@@ -425,13 +434,13 @@ function signal(it,r){if(!r||(r.min==null&&r.med==null))return['none','No data']
 function status(t,k){const e=$('#st');e.textContent=t;e.dataset.k=k||''}
 async function enrich(m,map){if(mode==='each')return;const ids=[...map.keys()].slice(0,40);let fails=0,i=0;
   const work=async()=>{while(i<ids.length&&fails<2){const id=ids[i++];try{const f=fromPrices(await getJ(`${API}/prices/${m}/${id}?range=24h`)),r=map.get(id);
-    if(r){r.m7=f.m7;r.m30=f.m30;if(r.spd==null)r.spd=f.spd;if(!r.at)r.at=f.at}}catch(e){fails+=e.status===429?2:1}}};
+    if(r){r.m7=f.m7;r.m30=f.m30;r.ty=f.ty;if(r.spd==null)r.spd=f.spd;if(!r.at)r.at=f.at}}catch(e){fails+=e.status===429?2:1}}};
   await Promise.all([work(),work(),work()])}
 function tick(){if(busy)return;if(err){status(err,'warn');return}if(!last)return;const s=Math.max(0,Math.round((next-Date.now())/1e3));
   const scan=Math.max(0,...[...P.values()].map(r=>r.at||0));
   status(`Live from AHledger · ${scan?`market scanned ${ago(scan)}`:`updated ${clock(last)}`} · next update in ${s}s`,'live')}
 async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const my=++gen,m=mid(),ids=C.items.map(i=>i.id);status('Updating from AHledger…','live');let wait=EVERY;
-  try{const[r,o]=ids.length?await Promise.all([prices(m,ids),prices(mid(other()),ids).catch(()=>null)]):[new Map(),new Map()];if(my!==gen)return;P=r;PO=o||new Map();POok=!!o;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
+  try{const[r,o]=ids.length?await Promise.all([prices(m,ids),prices(mid(other()),ids).catch(()=>null)]):[new Map(),new Map()];if(my!==gen)return;{const old=P;for(const[id,x]of r){const y=old.get(id);if(y){if(x.ty==null)x.ty=y.ty;if(x.m7==null)x.m7=y.m7;if(x.m30==null)x.m30=y.m30}}}P=r;PO=o||new Map();POok=!!o;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
     await enrich(m,r);if(my!==gen)return;debug();wait=Math.max(EVERY,Math.ceil((ids.length+4)/25*60))}
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
@@ -451,17 +460,17 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   $('#mkname').textContent=mlabel();$('#al').setAttribute('aria-pressed',String(C.notify));$('#al').textContent=C.notify?'Alerts on':'Alerts off';
   $('#attr').href=`https://ahledger.com/markets/forever/${C.mk.s}/${C.mk.f}/${C.mk.r}`;
   const pr={buy:0,sell:1,low:2,high:3,hold:4,wait:5,none:6};
-  const HM=C.mk.f==='horde'?P:PO,AM=C.mk.f==='horde'?PO:P,pp=x=>x&&(x.min??x.med),hOk=C.mk.f==='horde'||POok,aOk=C.mk.f==='alliance'||POok;
-  const KEYS=C.cmp?['item','fh','fa','best','sig']:['item','min','med','v7','qty','spd','sig'];
+  const t24=r=>r&&r.ty&&r.ty[24]?r.ty[24].v:null,HM=C.mk.f==='horde'?P:PO,AM=C.mk.f==='horde'?PO:P,pp=x=>x&&(x.min??x.med),hOk=C.mk.f==='horde'||POok,aOk=C.mk.f==='alliance'||POok;
+  const KEYS=C.cmp?['item','fh','fa','best','sig']:['item','min','ty','v7','qty','spd','sig'];
   if(!KEYS.includes(C.wsort.k))C.wsort={k:'sig',dir:'asc'};
-  const cols=C.cmp?[['item','Item',''],['fh','Horde','num'],['fa','Alliance','num'],['best','Cheapest at','num'],['sig','Signal','']]:[['item','Item',''],['min','Cheapest','num'],['med','Median','num'],['v7','vs 7d','num'],['qty','Listed','num'],['spd','Sold/day','num'],['sig','Signal','']];
+  const cols=C.cmp?[['item','Item',''],['fh','Horde','num'],['fa','Alliance','num'],['best','Cheapest at','num'],['sig','Signal','']]:[['item','Item',''],['min','Cheapest','num'],['ty','Typical 24h','num'],['v7','vs 7d','num'],['qty','Listed','num'],['spd','Sold/day','num'],['sig','Signal','']];
   $('#wh').innerHTML='<tr>'+cols.map(([k,l,c])=>`<th class="${c}" data-s="${k}"><button class="sh" data-s="${k}">${l}</button></th>`).join('')+'</tr>';
   const opts=C.cmp?[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['fh:asc','Horde cheapest, low to high'],['fa:asc','Alliance cheapest, low to high'],['best:desc','Biggest price gap between factions']]
-    :[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['min:asc','Cheapest, low to high'],['min:desc','Cheapest, high to low'],['med:desc','Median, high to low'],['v7:asc','Most under 7-day median'],['v7:desc','Most over 7-day median'],['qty:desc','Most listed'],['spd:desc','Most sold per day']];
+    :[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['min:asc','Cheapest, low to high'],['min:desc','Cheapest, high to low'],['ty:asc','Typical 24h price, low to high'],['ty:desc','Typical 24h price, high to low'],['v7:asc','Most under 7-day median'],['v7:desc','Most over 7-day median'],['qty:desc','Most listed'],['spd:desc','Most sold per day']];
   $('#wsel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
   $$('#vw .chip').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v==='cmp')===C.cmp)));
   const val=(x,k)=>{const r=x.r,p=pp(r);if(k==='fh')return pp(x.h);if(k==='fa')return pp(x.a);if(k==='best'){const h=pp(x.h),a=pp(x.a);return h!=null&&a!=null?Math.abs(h-a)/Math.min(h,a):null}
-    return k==='min'?p:k==='med'?r&&r.med:k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
+    return k==='min'?p:k==='ty'?t24(r):k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
   const{k:sk,dir}=C.wsort,sg=dir==='desc'?-1:1,byName=(a,b)=>a.it.name.localeCompare(b.it.name);
   const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,h:HM.get(String(it.id)),a:AM.get(String(it.id)),sg:signal(it,r)}}).sort((a,b)=>{
     if(sk==='item')return sg*byName(a,b);if(sk==='sig')return sg*(pr[a.sg[0]]-pr[b.sg[0]])||byName(a,b);
@@ -481,13 +490,13 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   const nameCell=it=>`<td><div class="nmw"><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button>${C.pins.includes(it.id)?`<button class="unpin" type="button" data-unpin="${it.id}" aria-label="Unpin ${esc(it.name)}">Pinned &#215;</button>`:''}</div></td>`,sigCell=sg=>`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
   $('#wl').innerHTML=rows.length?rows.map(({it,r,h,a,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
     if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg)}</tr>`;
-    return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Median">${loading?'…':money(r&&r.med)}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
+    return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Typical 24h">${loading?'…':money(t24(r))}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
     :`<tr><td colspan="${cols.length}" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
   renderDetail()}
 
 async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetail();return}const m=mid(),tag=m+'|'+it.id+'|'+C.range;
-  const d={tag,series:[],at:null,src:'',url:null,fail:false,other:undefined};
-  try{const j=await getJ(`${API}/prices/${m}/${it.id}?range=${C.range}`);const f=fromPrices(j);d.at=f.at;d.src=f.src;
+  const d={tag,series:[],at:null,src:'',url:null,fail:false,other:undefined,ty:null};
+  try{const j=await getJ(`${API}/prices/${m}/${it.id}?range=${C.range}`);const f=fromPrices(j);d.at=f.at;d.src=f.src;d.ty=f.ty;
     d.series=(Array.isArray(j.series)?j.series:[]).map(p=>({t:Date.parse(p.t),min:num(p.min),med:num(p.median)})).filter(p=>p.t&&(p.min!=null||p.med!=null)).sort((a,b)=>a.t-b.t);
     const u=j.attribution&&j.attribution.url;if(typeof u==='string'&&u.startsWith('https://ahledger.com/'))d.url=u;
     if(!P.get(String(it.id))&&(f.min!=null||f.med!=null))P.set(String(it.id),f)}catch{d.fail=true}
@@ -500,7 +509,9 @@ function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forE
   $('#iprice').innerHTML=r?money(p):'<span class="mute">…</span>';
   const url=d&&d.url||`https://ahledger.com/items/${it.id}-${slug(it.name)}/${mid()}`;
   $('#imeta').innerHTML=`${r&&r.min!=null?'Cheapest listing':'Median price'} in ${esc(mlabel())}${d&&d.at?` · scanned ${esc(ago(d.at))}${d.src?' ('+esc(d.src)+')':''}`:''} · <a href="${esc(url)}" rel="nofollow" target="_blank">Prices from AHledger</a>`;
-  $('#ifigs').innerHTML=[['Median',money(r&&r.med)],['7-day median',money(r&&r.m7)],['30-day median',money(r&&r.m30)],['Units listed',nfmt(r&&r.qty)],['Sold per day',nfmt(r&&r.spd)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  const ty=(r&&r.ty)||(d&&d.ty);
+  $('#ity').innerHTML=TW.map(h=>{const x=ty&&ty[h];return`<div><span>Last ${h} hours</span><b>${money(x&&x.v)}</b>${x?`<small class="mute">${x.n} scan${x.n===1?'':'s'}</small>`:''}</div>`}).join('');
+  $('#ifigs').innerHTML=[['Median listing',money(r&&r.med)],['7-day median',money(r&&r.m7)],['30-day median',money(r&&r.m30)],['Units listed',nfmt(r&&r.qty)],['Sold per day',nfmt(r&&r.spd)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
   $$('#rng .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===C.range)));
   const wr=[['horde',(C.mk.f==='horde'?P:PO).get(String(it.id)),C.mk.f==='horde'||POok],['alliance',(C.mk.f==='alliance'?P:PO).get(String(it.id)),C.mk.f==='alliance'||POok]];
   $('#other').innerHTML=`<h3>Where it's listed</h3><div class="scroll" style="margin:0"><table class="rtab wtab"><thead><tr><th>Auction house</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">Listed</th></tr></thead><tbody>`+
