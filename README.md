@@ -26,6 +26,17 @@ Open the app link above, then:
 - **iPhone:** Share, then Add to Home Screen. iPhone only allows alerts for apps added to the Home Screen.
 - **Android:** browser menu, then Install app or Add to Home screen.
 
+## Import your professions from the game
+
+The optional **Forever Ledger Sync** add-on saves each character's professions and skill levels so the app can fill in *My professions* for you.
+
+1. Download [ForeverLedgerSync.zip](ForeverLedgerSync.zip) (or copy the [`addon/ForeverLedgerSync`](addon/ForeverLedgerSync) folder).
+2. Unzip it so you have `World of Warcraft\_forever_\Interface\AddOns\ForeverLedgerSync\ForeverLedgerSync.toc`.
+3. Log in on your character and type `/reload` (or log out). Type `/fls` in game any time to see what it saved.
+4. In the app, open **Best crafts today → My professions** and choose **Pick my WoW folder** (Chrome or Edge on a computer), or **Choose the saved file** and pick `World of Warcraft\_forever_\WTF\Account\<your account>\SavedVariables\ForeverLedgerSync.lua`.
+
+The add-on only saves to your own computer, and the app only reads that one file in your browser. Nothing is uploaded. Herbalism, Skinning and Fishing are saved but skipped on import, since they have no recipes.
+
 ## How fresh are the prices?
 
 Prices come from [AHledger](https://ahledger.com)'s free public API and update every minute while the app is open. AHledger builds its prices from scans that players upload, so busy markets are often minutes old and quiet ones can be hours old. Each item shows when its market was last scanned. The in-game auction house is the only truly live view.
