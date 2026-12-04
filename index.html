@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#6e1a26">
+<meta name="theme-color" content="#160c05">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AH Ledger">
@@ -15,19 +15,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday tool for a gold-maker: quick, exact, live
-   IDEA an auctioneer's ledger in a goblin trade house: oxblood banner, money in gold/silver/copper ink
-   PICTURE the live watchlist board, then the chosen item's cheapest-vs-median chart
-   COLOUR white or near-black ground, oxblood banner, coin inks, sharp gold for buy signals
-   TYPE Marcellus for names and big prices, Figtree for everything else
-   LAYOUT banner with market switch and live status; board then item on narrow screens, side by side above 1100px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140c0e);--ink:light-dark(#1c1215,#f2eae4);--panel:light-dark(#f6f3f1,#1f1418);--line:light-dark(#e6dfdb,#33252a);--line2:light-dark(#c9bdb7,#4d3b42);--mut:light-dark(#6a5d61,#ad9ea4);--ox:#6e1a26;--acc:#f2b705;--gold:light-dark(#8f5d00,#ffcc33);--silver:light-dark(#585e67,#c8cdd5);--copper:light-dark(#9c4418,#ec9762);--neg:light-dark(#b3261e,#ff8a80)}
+/* VOICE everyday tool for a gold-maker, dressed like the game's own UI
+   IDEA the World of Warcraft item tooltip and auction frame: navy-black panels with a silver edge, gold headings, red-and-gold buttons
+   PICTURE the live watchlist with real item icons and quality-coloured names, then the chosen item's gold price line
+   COLOUR fixed dark in both themes: warm black ground, navy tooltip panels, Blizzard gold #ffd100, coin inks, game green and red for good and bad
+   TYPE Marcellus (close to the game's Friz Quadrata) for headings and big prices, Figtree for readable body text and numbers
+   LAYOUT unchanged: frame banner with market switch; board then item on narrow screens, side by side above 1100px */
+:root{color-scheme:dark;--bg:#0b0908;--ink:#f1ece2;--panel:#0d1024;--well:#06070f;--line:#262a45;--line2:#5f6278;--mut:#b3ab9c;--hdr:#ffd100;--ox:#9e1b1b;--acc:#ffd100;--gold:#ffd700;--silver:#c7c7cf;--copper:#eda55f;--neg:#ff5a4f;--pos:#4be34b}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{background:radial-gradient(1200px 700px at 50% -220px,#2d1f12 0%,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:Marcellus,Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.05}
-h2{font-size:28px;margin:0}h3{font-size:16px;margin:22px 0 8px}
+h2{font-size:28px;margin:0;color:var(--hdr)}h3{font-size:16px;margin:22px 0 8px}
 .mute{color:var(--mut)}.small{font-size:14px}
 a{color:inherit;text-underline-offset:3px}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -39,23 +39,23 @@ button,input,select,textarea{font:inherit;color:inherit}
 <body>
 
 <style>
-.top{background:var(--ox);color:#fff;padding-top:max(22px,env(safe-area-inset-top));padding-bottom:18px}
+.top{background:linear-gradient(180deg,#2e1d10,#160c05);border-bottom:2px solid #b8913a;box-shadow:0 2px 0 #000,0 10px 30px rgba(0,0,0,.6);color:#fff;padding-top:max(22px,env(safe-area-inset-top));padding-bottom:18px}
 .top .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:end}
-.top h1{font-size:clamp(34px,5vw,50px);margin:0}
-.sub{margin:6px 0 0;color:#f3dade;max-width:52ch}
+.top h1{font-size:clamp(34px,5vw,50px);margin:0;background:linear-gradient(#fff4b0,#ffd100 45%,#c08a00);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000)}
+.sub{margin:6px 0 0;color:#e8dcc2;max-width:52ch}
 .mk{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-.seg{display:inline-flex;flex-wrap:wrap;background:rgba(0,0,0,.28);border-radius:11px;padding:3px}
-.seg button{min-height:44px;padding:0 12px;border:0;background:none;color:#f7e7ea;font-weight:600;font-size:15px;border-radius:9px;cursor:pointer;white-space:nowrap}
-.seg button[aria-pressed=true]{background:#fff;color:#4b0f18}
+.seg{display:inline-flex;flex-wrap:wrap;background:rgba(0,0,0,.5);border:1px solid #5a4320;border-radius:8px;padding:3px}
+.seg button{min-height:44px;padding:0 12px;border:0;background:none;color:#e8dcc2;font-weight:600;font-size:15px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:linear-gradient(#b3261e,#650c0c);color:#ffd100;box-shadow:inset 0 0 0 1px #d4a94a;text-shadow:0 1px 0 #000}
 .bar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.st{margin:0;font-size:14px;color:#f3dade;flex:1 1 260px}
+.st{margin:0;font-size:14px;color:#e8dcc2;flex:1 1 260px}
 .st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f3dade;margin-right:8px;vertical-align:1px}
-.st[data-k=live]::before{background:var(--acc);animation:pulse 2s ease-in-out infinite}
+.st[data-k=live]::before{background:var(--pos);animation:pulse 2s ease-in-out infinite}
 .st[data-k=warn]::before{background:#ff8a80}
 @keyframes pulse{50%{opacity:.35}}
-.tb{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.45);background:none;color:#fff;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.tb{min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #b8913a;background:rgba(0,0,0,.4);color:#ffd100;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
 .btns{display:flex;gap:8px}
-.tb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2b1c00}
+.tb[aria-pressed=true]{background:#ffd100;border-color:#ffd100;color:#1a1000}
 @media(max-width:860px){.top .in{grid-template-columns:minmax(0,1fr)}.mk{justify-content:flex-start}}
 </style>
 <header class="top wrap">
@@ -79,16 +79,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 <style>
 main{max-width:1240px;margin:0 auto;padding-top:20px;padding-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.wlc{position:sticky;top:12px}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card{background:linear-gradient(180deg,#131735,#0a0c1c);border:1px solid #8c8c9e;border-radius:8px;padding:18px;box-shadow:inset 0 0 0 1px #04050c,inset 0 0 0 2px #2a2e4a,0 10px 30px rgba(0,0,0,.55)}
 .hd{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
 .sum{margin:6px 0 12px;font-size:15px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .row>input{flex:1 1 200px}
 label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
-input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--line2);border-radius:9px;min-height:44px;padding:0 12px;width:100%}
+input,select,textarea{font-size:16px;background:var(--well);border:1px solid var(--line2);border-radius:9px;min-height:44px;padding:0 12px;width:100%}
 textarea{padding:10px 12px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-.btn{min-height:44px;padding:0 16px;border-radius:9px;border:0;background:var(--ox);color:#fff;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
-.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line2)}
+.btn{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid #d4a94a;background:linear-gradient(#b3261e,#5f0b0b);color:#ffd100;text-shadow:0 1px 0 #000;box-shadow:0 1px 0 #000;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.15)}
+.btn.ghost{background:rgba(0,0,0,.35);color:var(--ink);border:1px solid var(--line2);text-shadow:none}
 .err{color:var(--neg);font-size:14px;margin:6px 0 0;min-height:1em}
 .scroll{overflow-x:auto;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -101,17 +102,22 @@ th[aria-sort] .sh{color:var(--ink)}
 th[aria-sort=ascending] .sh::after{content:" \25B2";font-size:10px}
 th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .wsort{display:none;max-width:280px;margin-top:10px}
-tr.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}
-.nm{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;font-weight:600;cursor:pointer;width:100%}
+tr.on{background:rgba(255,209,0,.10)}
+.wl tbody tr:hover{background:rgba(255,255,255,.04)}
+.wl tbody tr.on:hover{background:rgba(255,209,0,.13)}
+.nm{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;font-weight:600;cursor:pointer;width:100%;display:flex;align-items:center;gap:8px;color:#fff}
+.ic{flex:none;width:24px;height:24px;border-radius:4px;border:1px solid #000;box-shadow:0 0 0 1px var(--qc,#6a6a6a);vertical-align:middle;background:#000}
+.ic.blank{display:inline-block;box-shadow:0 0 0 1px #2c2f48;background:#151830}
+.q0{color:#9d9d9d;--qc:#9d9d9d}.q1{color:#fff;--qc:#8a8a8a}.q2{color:#1eff00;--qc:#1eff00}.q3{color:#4d9cff;--qc:#0070dd}.q4{color:#c27dff;--qc:#a335ee}.q5{color:#ff8000;--qc:#ff8000}.q6,.q7{color:#e6cc80;--qc:#e6cc80}
 .empty{padding:18px 6px;color:var(--mut)}
 .m{white-space:nowrap}.m i{font-style:normal;font-size:.78em;margin-left:1px}
 .g{color:var(--gold)}.s{color:var(--silver)}.c{color:var(--copper)}
 .sig{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap;border:1px solid var(--line2)}
-.sig.buy{background:var(--acc);color:#2b1c00;border-color:var(--acc)}
-.sig.sell{background:var(--ox);color:#fff;border-color:var(--ox)}
+.sig.buy{background:rgba(75,227,75,.16);color:var(--pos);border-color:var(--pos)}
+.sig.sell{background:rgba(255,209,0,.16);color:#ffd100;border-color:#ffd100}
 .sig.none,.sig.wait{color:var(--mut);border-style:dashed}
-.sig.low{color:var(--gold)}.sig.high{color:var(--neg)}
-.up{color:var(--gold);font-weight:700}.dn{color:var(--neg);font-weight:700}
+.sig.low{color:var(--pos)}.sig.high{color:var(--neg)}
+.up{color:var(--pos);font-weight:700}.dn{color:var(--neg);font-weight:700}
 @media(max-width:640px){
 .wl thead{display:none}.wsort{display:grid}
 .wl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -150,7 +156,7 @@ h2{font-size:24px}}
 .figs div{display:grid;gap:2px}.figs span{font-size:13px;color:var(--mut);font-weight:600}.figs b{font-size:17px;font-weight:600;white-space:nowrap}
 .chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);background:none;font-weight:600;font-size:14px;cursor:pointer}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true]{background:#ffd100;color:#1a1000;border-color:#ffd100}
 .key{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-left:8px}
 .key i{display:inline-block;width:14px;height:3px;border-radius:2px}
 .fig{position:relative;height:240px;margin:8px 0 6px}
@@ -159,7 +165,7 @@ h2{font-size:24px}}
 .fig .lab{fill:var(--ink);font-weight:700}
 .calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .calc .row label{flex:1 1 120px}
-.res{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+.res{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:14px}
 .res .big{font-size:clamp(30px,4.5vw,40px)}
 .lines{list-style:none;margin:0;padding:0}
 .lines li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -174,7 +180,7 @@ h2{font-size:24px}}
     <div class="figs" id="ifigs"></div>
     <div class="chips" id="rng">
       <button class="chip" data-r="24h">24 hours</button><button class="chip" data-r="7d">7 days</button>
-      <span class="key"><i style="background:var(--ox)"></i>Cheapest</span><span class="key"><i style="background:var(--silver)"></i>Median</span>
+      <span class="key"><i style="background:var(--hdr)"></i>Cheapest</span><span class="key"><i style="background:var(--silver)"></i>Median</span>
     </div>
     <div class="fig" id="chart"></div>
     <p class="small" id="other"></p>
@@ -218,9 +224,15 @@ h2{font-size:24px}}
 .rc{border-top:1px solid var(--line)}
 .rc summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 4px;align-items:center;min-height:44px}
 .rc summary::-webkit-details-marker{display:none}
-.rc[open] summary,.rc summary:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.rn{font-weight:700}
-.lvl{display:inline-block;min-width:2.6em;text-align:center;padding:1px 6px;border-radius:6px;background:var(--line);font-size:13px;font-weight:700;margin-right:8px}
+.rc[open] summary,.rc summary:hover{background:rgba(255,209,0,.07)}
+.rn{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px}
+.rn .lvl{margin-right:0}
+.rn .ic{width:28px;height:28px}
+.rtab .ic{width:20px;height:20px;margin-right:8px}
+#iname{display:flex;align-items:center;gap:12px}
+#iname .ic{width:44px;height:44px;border-radius:6px}
+.rn{font-weight:700;color:#fff}
+.lvl{display:inline-block;min-width:2.6em;text-align:center;padding:1px 6px;border-radius:4px;background:#20233d;color:var(--hdr);font-size:13px;font-weight:700;margin-right:8px}
 .rm{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mut);margin-top:2px}
 .rm b{color:var(--ink);font-weight:600}
 .mg{text-align:right;white-space:nowrap}.mg strong{display:block;font-size:17px}
@@ -265,7 +277,7 @@ h2{font-size:24px}}
         <li>Prices are never saved. Only your watchlist, targets and settings are kept, in this browser.</li>
         <li>Alerts fire while the page is open. On iPhone, add it to your Home Screen first (Share, then Add to Home Screen).</li>
       </ul>
-      <p class="small mute">Prices from <a href="https://ahledger.com" rel="nofollow" target="_blank">AHledger</a>. Not affiliated with AHledger or Blizzard.</p>
+      <p class="small mute">Prices from <a href="https://ahledger.com" rel="nofollow" target="_blank">AHledger</a>. Not affiliated with AHledger or Blizzard. Item icons and names © Blizzard Entertainment.</p>
     </div>
     <div class="card">
       <h2>Move your watchlist</h2>
@@ -295,6 +307,12 @@ const DEF=[14047,10620,12359,12363,4338,4306,2589,4304,8170,3860,13465,13466,162
 $('#itemlist').innerHTML=CAT.map(([,n])=>n).sort().map(n=>`<option value="${esc(n)}">`).join('');
 
 const num=v=>typeof v==='number'&&isFinite(v)?v:(typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?+v:null);
+const META=new Map(),TRIED=new Set(),ICON=/^https:\/\/render\.worldofwarcraft\.com\//;
+const QN={POOR:0,COMMON:1,UNCOMMON:2,RARE:3,EPIC:4,LEGENDARY:5,ARTIFACT:6,HEIRLOOM:7};
+function qual(v){if(typeof v==='number'&&v>=0&&v<=7)return v|0;if(typeof v==='string'){const q=QN[v.toUpperCase()];if(q!=null)return q;if(/^\d$/.test(v))return +v}return null}
+function meta(id,icon,q){if(!id)return;const m=META.get(id)||{icon:null,q:null};if(icon&&ICON.test(icon))m.icon=icon;if(q!=null&&m.q==null)m.q=q;META.set(id,m)}
+const qc=id=>'q'+((META.get(id)||{}).q??1);
+function ico(id){const m=META.get(id);return m&&m.icon?`<img class="ic ${qc(id)}" src="${esc(m.icon)}" alt="" width="24" height="24" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span class="ic blank"></span>'}
 function parts(c){c=Math.round(Math.abs(c));return[Math.floor(c/1e4),Math.floor(c%1e4/100),c%100]}
 function mtxt(c){if(c==null||!isFinite(c))return'';const[g,s,k]=parts(c);return(c<0?'-':'')+[g&&g+'g',s&&s+'s',(k||(!g&&!s))&&k+'c'].filter(Boolean).join(' ')}
 function money(c){if(c==null||!isFinite(c))return'<span class="mute">—</span>';const[g,s,k]=parts(c);let h='';
@@ -343,9 +361,9 @@ function rec(f){const nm=['name','itemname','title'].map(k=>f[k]).find(v=>typeof
 let RAW='';
 function parseTip(j){const out=new Map();let L=j;
   if(L&&!Array.isArray(L)&&typeof L==='object')for(const k of['items','data','results','prices','tooltips'])if(L[k]&&typeof L[k]==='object'){L=L[k];break}
-  const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
+  const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;meta(id,typeof f.icon==='string'?f.icon:null,qual(f.quality??f.qualitytype??f.qualityname));const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
   if(Array.isArray(L))L.forEach(o=>add(o));else if(L&&typeof L==='object')for(const[k,o]of Object.entries(L))add(o,k);return out}
-function fromPrices(j){const l=j&&j.latest||{};return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:''}}
+function fromPrices(j){const l=j&&j.latest||{};if(j&&j.item)meta(num(j.item.id),typeof j.item.icon==='string'?j.item.icon:null,qual(j.item.quality));return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:''}}
 
 async function prices(m,ids){const out=new Map(),tries=mode==='each'?[]:mode?[mode]:['dot','slash'];let shape=false;
   for(const t of tries){try{const j=await getJ(`${API}/tooltip/${t==='dot'?m:m.replace(/\./g,'/')}?items=${ids.join(',')}`);RAW=`tooltip (${t}):\n`+JSON.stringify(j,null,1).slice(0,3000);const r=parseTip(j);if(r.size){mode=t;return r}shape=true}catch(e){if(e.status===429)throw e}}
@@ -398,7 +416,7 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   $('#sum').innerHTML=!last?'Loading live prices…':[b?`<b>${b} to buy</b>`:'',s?`<b>${s} to sell</b>`:'',l?`${l} cheap against their week`:''].filter(Boolean).join(' · ')||'Nothing past your targets right now.';
   const loading=!last&&!err;
   $('#wl').innerHTML=rows.length?rows.map(({it,r,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
-    return`<tr class="${it.id===C.sel?'on':''}"><td><button class="nm" data-id="${it.id}">${esc(it.name)}</button></td><td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Median">${loading?'…':money(r&&r.med)}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
+    return`<tr class="${it.id===C.sel?'on':''}"><td><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button></td><td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Median">${loading?'…':money(r&&r.med)}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
     :`<tr><td colspan="7" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
   renderDetail()}
 
@@ -414,7 +432,7 @@ async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetai
 function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forEach(e=>e.style.display=on?'':'none');
   if(!on){$('#iname').textContent='Pick an item';$('#isig').innerHTML='';return}
   const r=P.get(String(it.id)),sg=signal(it,r),d=detail&&detail.tag===mid()+'|'+it.id+'|'+C.range?detail:null,p=r&&(r.min??r.med);
-  $('#iname').textContent=it.name;$('#isig').innerHTML=`<span class="sig ${sg[0]}">${sg[1]}</span>`;
+  $('#iname').innerHTML=`${ico(it.id)}<span class="${qc(it.id)}">${esc(it.name)}</span>`;$('#isig').innerHTML=`<span class="sig ${sg[0]}">${sg[1]}</span>`;
   $('#iprice').innerHTML=r?money(p):'<span class="mute">…</span>';
   const url=d&&d.url||`https://ahledger.com/items/${it.id}-${slug(it.name)}/${mid()}`;
   $('#imeta').innerHTML=`${r&&r.min!=null?'Cheapest listing':'Median price'} in ${esc(mlabel())}${d&&d.at?` · scanned ${esc(ago(d.at))}${d.src?' ('+esc(d.src)+')':''}`:''} · <a href="${esc(url)}" rel="nofollow" target="_blank">Prices from AHledger</a>`;
@@ -446,10 +464,10 @@ function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const it
   let g='';for(const v of[lo,(lo+hi)/2,hi])g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${short(v)}</text>`;
   const day=t1-t0>2*864e5,step=day?864e5:6*36e5,dd=new Date(t0);if(day)dd.setHours(24,0,0,0);else{dd.setMinutes(0,0,0);dd.setHours(Math.ceil((dd.getHours()+1)/6)*6)}let i=0;
   while(dd.getTime()<t1){if(!nar||i%2===0)g+=`<text x="${x(dd.getTime())}" y="${H-6}" text-anchor="middle">${day?dd.toLocaleDateString('en-US',{weekday:'short'}):dd.toLocaleTimeString('en-US',{hour:'numeric'})}</text>`;dd.setTime(dd.getTime()+step);i++}
-  for(const[v,t,c]of[[it.buy,'Buy at','var(--gold)'],[it.sell,'Sell at','var(--neg)']])if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${L+6}" y="${y(v)-6}" style="fill:${c};font-weight:700">${t} ${short(v)}</text>`;
+  for(const[v,t,c]of[[it.buy,'Buy at','var(--pos)'],[it.sell,'Sell at','var(--neg)']])if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${L+6}" y="${y(v)-6}" style="fill:${c};font-weight:700">${t} ${short(v)}</text>`;
   const pm_=path('min'),pd=path('med'),lastP=[...s].reverse().find(p=>p.min!=null)||s[s.length-1],lv=lastP.min??lastP.med;
-  fig.innerHTML=`<svg role="img" aria-label="Price history">${g}${pm_?`<path d="${pm_}V${H-B}H${x(t0).toFixed(1)}Z" fill="var(--ox)" opacity=".13"/>`:''}<path d="${pd}" fill="none" stroke="var(--silver)" stroke-width="1.5"/><path d="${pm_}" fill="none" stroke="var(--ox)" stroke-width="2.5"/>`+
-    `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--acc)" stroke="var(--ox)" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text></svg>`}
+  fig.innerHTML=`<svg role="img" aria-label="Price history">${g}${pm_?`<path d="${pm_}V${H-B}H${x(t0).toFixed(1)}Z" fill="var(--hdr)" opacity=".12"/>`:''}<path d="${pd}" fill="none" stroke="var(--silver)" stroke-width="1.5"/><path d="${pm_}" fill="none" stroke="var(--hdr)" stroke-width="2.5"/>`+
+    `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--hdr)" stroke="#000" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text></svg>`}
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
 $$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();if(typeof loadCraft==='function'){shown=60;openR.clear();loadCraft()}}));
@@ -498,7 +516,7 @@ function normCraft(j){const R=Array.isArray(j&&j.recipes)?j.recipes:[];
     for(const u of(Array.isArray(r.unpriced)?r.unpriced:[])){const o=u&&typeof u==='object'?u:{name:String(u)};if(!reag.some(g=>(o.id!=null&&g.id===num(o.id))||g.name===o.name))reag.push({id:num(o.id),name:String(o.name||'Unknown'),qty:num(o.qty)??1,price:null})}
     const cost=num(r.cost),net=num(r.netValue);
     if(cost!=null&&reag.length&&reag.every(g=>g.price!=null)){const s1=reag.reduce((a,g)=>a+g.price*g.qty,0),s2=reag.reduce((a,g)=>a+g.price,0);if(Math.abs(s2-cost)<Math.abs(s1-cost))reag.forEach(g=>{g.price=g.price/(g.qty||1)})}
-    const acq=rc.acquisition;
+    const acq=rc.acquisition;meta(num(rs.id),null,qual(rs.quality));
     return{k:String(rc.spellId??rs.id??i),name:String(rc.name||rs.name||'Recipe'),skill:num(rc.skillRequired),acq:typeof acq==='string'?acq:acq&&typeof acq==='object'?String(acq.type||acq.source||acq.name||''):'',
       rid:num(rs.id),rname:String(rs.name||rc.name||''),qmin:num(rs.qtyMin)??1,qmax:num(rs.qtyMax)??num(rs.qtyMin)??1,url:typeof rs.url==='string'&&rs.url.startsWith('https://ahledger.com/')?rs.url:null,
       price:num(r.resultPrice),net,cost,margin:num(r.margin)??(cost!=null&&net!=null?net-cost:null),spd:num(r.resultSalesPerDay),ppd:num(r.profitPerDay),reag,unp:reag.filter(g=>g.price==null).length}});
@@ -513,12 +531,16 @@ async function loadCraft(force){const prof=C.prof;if(!prof){CR={key:'',at:0,data
   try{const j=await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}${C.pall?'&all=1':''}`);RAWC='crafting:\n'+JSON.stringify(j,null,1).slice(0,2500);
     if(CR.key!==key)return;const d=normCraft(j);
     if(!d.recipes.length){const l=profsIn(j);if(l&&!l.includes(prof)){PROFS=l;C.prof='';persist();renderProfs();CR={key:'',at:0,data:null,err:''};renderCraft();return}}
-    CR={key,at:Date.now(),data:d,err:''}}
+    CR={key,at:Date.now(),data:d,err:''};
+    fetchMeta(d.recipes.flatMap(r=>[r.rid,...r.reag.map(g=>g.id)])).then(()=>{if(CR.key===key)renderCraft()})}
   catch(e){if(CR.key!==key)return;const l=profsIn(e.body);
     if(l&&!l.includes(prof)){PROFS=l;C.prof='';persist();renderProfs();CR={key:'',at:0,data:null,err:''}}
     else CR={key,at:Date.now(),data:null,err:e.status===503?'AHledger\'s crafting tools are busy right now. Trying again shortly.':e.status===429?'AHledger asked to slow down. Trying again shortly.':'Couldn\'t load recipes from AHledger. Trying again shortly.'}}
   renderCraft();debug()}
 
+async function fetchMeta(ids){const need=[...new Set(ids)].filter(id=>id&&!(META.get(id)||{}).icon&&!TRIED.has(id));need.forEach(id=>TRIED.add(id));
+  for(let i=0;i<need.length;i+=100){const part=need.slice(i,i+100),m=mid();
+    try{parseTip(await getJ(`${API}/tooltip/${mode==='slash'?m.replace(/\./g,'/'):m}?items=${part.join(',')}`))}catch(e){if(e.status===429)break}}}
 function renderProfs(){$('#pch').innerHTML=(PROFS||PDEF).map(p=>`<button class="chip" data-p="${esc(p)}" aria-pressed="${p===C.prof}">${esc(plabel(p))}</button>`).join('');
   $('#ps').value=C.psort;$('#pa').checked=C.pall;$('#pg').checked=C.pgood;$('#pmk').textContent=mlabel()}
 
@@ -534,11 +556,11 @@ function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#p
   sum.innerHTML=`<b>${d.recipes.length} ${esc(plabel(C.prof))} recipe${d.recipes.length===1?'':'s'}</b> · ${good.length} profitable`+(best?` · best margin: ${esc(best.name)} <span class="up">+${money(best.margin)}</span>`:'')+(rs.length!==d.recipes.length?` · showing ${rs.length}`:'');
   const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
   L.innerHTML=rs.length?rs.slice(0,shown).map(r=>{const pc=r.margin!=null&&r.cost?r.margin/r.cost:null;
-    return`<li><details class="rc" data-k="${esc(r.k)}"${openR.has(r.k)?' open':''}><summary><div><div class="rn"><span class="lvl">${r.skill??'—'}</span>${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</div>
+    return`<li><details class="rc" data-k="${esc(r.k)}"${openR.has(r.k)?' open':''}><summary><div><div class="rn"><span class="lvl">${r.skill??'—'}</span>${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
       <div class="rm"><span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}</div></div>
       <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin)}</strong><span class="small mute">${r.unp?'before unpriced':pc==null?'margin':pct(pc)}</span></div></summary>
       <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
-      ${r.reag.map(g=>`<tr><td>${esc(g.name)}</td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
+      ${r.reag.map(g=>`<tr><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3">Material cost</td><td class="num">${money(r.cost)}</td></tr><tr><td colspan="3">Result sells for${r.qmax>1?` (×${yl(r)})`:''}, after 5% cut</td><td class="num">${money(r.net)}</td></tr><tr><td colspan="3">Margin per craft${r.unp?', before unpriced materials':''}</td><td class="num ${r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':money(r.margin)}</td></tr></tfoot></table></div>
       <p class="small mute">${[r.price!=null?`${esc(r.rname)} sells for ${mtxt(r.price)} each`:'',r.ppd>0&&!r.unp?`about ${mtxt(Math.round(r.ppd))} profit a day at current sales`:'',r.acq?`learned from ${esc(r.acq.toLowerCase())}`:''].filter(Boolean).join(' · ')}</p>
       <div class="row">${r.rid?`<button class="btn ghost" data-w="${r.rid}" data-n="${esc(r.rname)}">Watch ${esc(r.rname)}</button>`:''}${r.reag.some(g=>g.id)?`<button class="btn ghost" data-wr="${esc(r.k)}">Watch materials</button>`:''}${r.url?`<a href="${esc(r.url)}" rel="nofollow" target="_blank" class="small">On AHledger</a>`:''}</div></div></details></li>`}).join('')
