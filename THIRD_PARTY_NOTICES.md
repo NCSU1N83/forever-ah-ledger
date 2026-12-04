@@ -1,6 +1,6 @@
 # Third-party notices
 
-`items.txt` (the item names used for search) is derived from [wow-classic-items](https://github.com/nexus-devs/wow-classic-items), used under this licence:
+`items.txt` (the item names used for search) and the files in `tt/` (item tooltip text) are derived from [wow-classic-items](https://github.com/nexus-devs/wow-classic-items), used under this licence:
 
 MIT License
 

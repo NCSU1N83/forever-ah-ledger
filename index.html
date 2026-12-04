@@ -351,6 +351,19 @@ h2{font-size:24px}}
   </div>
 </section>
 
+<div class="tip" id="tip" role="dialog" aria-label="Item details" hidden></div>
+<style>
+.icw{display:inline-flex;flex:none;padding:10px;margin:-10px;border-radius:8px;cursor:help}
+.icw:focus-visible{outline:2px solid var(--acc);outline-offset:-6px}
+.tip{position:fixed;z-index:50;width:min(340px,calc(100vw - 24px));background:linear-gradient(180deg,rgba(18,22,52,.98),rgba(8,9,22,.98));border:1px solid #8c8c9e;border-radius:8px;box-shadow:inset 0 0 0 1px #04050c,inset 0 0 0 2px #2a2e4a,0 14px 40px rgba(0,0,0,.75);padding:12px 14px 12px;font-size:15px;line-height:1.35;color:#fff}
+.tip .th{display:flex;gap:10px;align-items:center;margin:0 28px 8px 0}.tip .th .ic{width:40px;height:40px;border-radius:6px}
+.tip .tn{font-weight:700;font-size:17px;line-height:1.2}
+.tip .ln{display:flex;justify-content:space-between;gap:12px}
+.tip .tm{color:#ffd100}.tip .ti{padding-left:14px}
+.tip .tf{margin:10px 0 0;padding-top:8px;border-top:1px solid #2a2e4a;font-size:13px;color:var(--mut)}
+.tip .tx{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:6px;background:none;color:var(--mut);font-size:22px;cursor:pointer}
+@media(max-width:600px){.tip{left:12px!important;right:12px;bottom:max(12px,env(safe-area-inset-bottom));top:auto!important;width:auto;max-height:70vh;overflow:auto}}
+</style>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -367,7 +380,7 @@ const QN={POOR:0,COMMON:1,UNCOMMON:2,RARE:3,EPIC:4,LEGENDARY:5,ARTIFACT:6,HEIRLO
 function qual(v){if(typeof v==='number'&&v>=0&&v<=7)return v|0;if(typeof v==='string'){const q=QN[v.toUpperCase()];if(q!=null)return q;if(/^\d$/.test(v))return +v}return null}
 function meta(id,icon,q){if(!id)return;const m=META.get(id)||{icon:null,q:null};if(icon&&ICON.test(icon))m.icon=icon;if(q!=null&&m.q==null)m.q=q;META.set(id,m)}
 const qc=id=>'q'+((META.get(id)||{}).q??1);
-function ico(id){const m=META.get(id);return m&&m.icon?`<img class="ic ${qc(id)}" src="${esc(m.icon)}" alt="" width="24" height="24" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span class="ic blank"></span>'}
+function ico(id){const m=META.get(id);return`<span class="icw" data-tt="${id}" role="button" tabindex="0" aria-label="Item details">${m&&m.icon?`<img class="ic ${qc(id)}" src="${esc(m.icon)}" alt="" width="24" height="24" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span class="ic blank"></span>'}</span>`}
 function parts(c){c=Math.round(Math.abs(c));return[Math.floor(c/1e4),Math.floor(c%1e4/100),c%100]}
 function mtxt(c){if(c==null||!isFinite(c))return'';const[g,s,k]=parts(c);return(c<0?'-':'')+[g&&g+'g',s&&s+'s',(k||(!g&&!s))&&k+'c'].filter(Boolean).join(' ')}
 function money(c){if(c==null||!isFinite(c))return'<span class="mute">—</span>';const[g,s,k]=parts(c);let h='';
@@ -569,6 +582,28 @@ $('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
 $('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
 $('#wl').addEventListener('click',e=>{const b=e.target.closest('.nm');if(!b)return;C.sel=+b.dataset.id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
+/* Item tooltips: in-game tooltip text from the bundled Classic data (tt/<id/500>.json), loaded on tap */
+const TT=new Map();let tipFor=0;
+const ttChunk=id=>{const k=Math.floor(id/500);if(!TT.has(k))TT.set(k,fetch(`tt/${k}.json`).then(r=>r.ok?r.json():{}).catch(()=>({})));return TT.get(k)};
+function placeTip(box,a){if(innerWidth<=600||!a){box.style.left='';box.style.top='';return}const r=a.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+  const x=Math.min(innerWidth-w-12,Math.max(12,r.left));let y=r.bottom+6;if(y+h>innerHeight-12)y=Math.max(12,r.top-h-6);box.style.left=x+'px';box.style.top=y+'px'}
+function closeTip(){tipFor=0;$('#tip').hidden=true}
+async function openTip(id,a){tipFor=id;const box=$('#tip'),db=ITEMDB&&ITEMDB.find(x=>x.id===id),wn=(item(id)||{}).name,name=(wn&&!/^Item \d+$/.test(wn)?wn:'')||(db&&db.name)||BYID.get(id)||'Item '+id;
+  const q=(META.get(id)||{}).q??(db?db.q:1),head=`<button class="tx" type="button" aria-label="Close">&#215;</button><div class="th">${ico(id).replace('data-tt=','data-x=')}<span class="tn q${q}">${esc(name)}</span></div>`;
+  const wh=`<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">See it on Wowhead (Forever)</a>`;
+  box.innerHTML=head+'<p class="mute small" style="margin:0">Loading…</p>';box.hidden=false;placeTip(box,a);
+  const d=(await ttChunk(id))[String(id)];if(tipFor!==id)return;
+  if(!d){box.innerHTML=head+`<p class="small" style="margin:0">No tooltip saved for this item. It may be new in Forever.</p><p class="tf">${wh}</p>`;placeTip(box,a);return}
+  const rows=[];for(const[t,f]of d[0]){if(f==='r'&&rows.length&&!rows[rows.length-1].r)rows[rows.length-1].r=t;else rows.push({t,f})}
+  box.innerHTML=head+rows.map(x=>`<div class="ln ${x.f==='m'?'tm':x.f==='i'?'ti':x.f&&x.f[0]==='q'?x.f:''}"><span>${esc(x.t)}</span>${x.r?`<span>${esc(x.r)}</span>`:''}</div>`).join('')+
+    (d[1]?`<div class="ln"><span>Sell Price:</span>${money(d[1])}</div>`:'')+`<p class="tf">Classic tooltip. Forever may have changed this item. ${wh}</p>`;placeTip(box,a)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tt]');
+  if(t){e.preventDefault();e.stopPropagation();const id=+t.dataset.tt;if(tipFor===id&&!$('#tip').hidden)closeTip();else openTip(id,t);return}
+  if(e.target.closest('#tip .tx')||(!$('#tip').hidden&&!e.target.closest('#tip')))closeTip()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tip').hidden){closeTip();return}const t=e.target.closest&&e.target.closest('[data-tt]');
+  if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();openTip(+t.dataset.tt,t)}},true);
+addEventListener('scroll',()=>{if(innerWidth>600&&!$('#tip').hidden)closeTip()},{passive:true});
+
 /* Item search: bundled list of tradeable item names (items.txt), loaded on first use */
 let ITEMDB=null,itemLoad=null,sList=[],sIdx=-1;
 function loadItems(){if(ITEMDB)return Promise.resolve(ITEMDB);if(itemLoad)return itemLoad;
@@ -686,8 +721,8 @@ const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
 const yv=r=>Math.max(1,((r.qmin||1)+(r.qmax||r.qmin||1))/2),per=r=>r.margin==null?null:r.margin/yv(r);
 function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.margin/r.cost:null,ok=(rank?'b:':'')+r.k;
   const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
-  const meta=e?`<span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Per item <b>${money(per(r))}</b> ${pct(e.roi)}</span>${yv(r)>1?`<span>Per craft <b>${money(r.margin)}</b></span>`:''}<span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.skill??''}</span>`
-    :`<span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
+  const meta=e?`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Per item <b>${money(per(r))}</b> ${pct(e.roi)}</span>${yv(r)>1?`<span>Per craft <b>${money(r.margin)}</b></span>`:''}<span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.skill??''}</span>`
+    :`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
   const tags=e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
   let big,lab;if(e&&C.bsort==='ppd'){big=money(e.yp);lab='your profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{const pi=per(r);big=pi==null?'—':(pi>0?'+':'')+money(pi);lab=r.unp?'per item, before unpriced':pc==null?'per item':`per item · ${pct(pc)}`}
   return`<li><details class="rc" data-k="${esc(ok)}"${openR.has(ok)?' open':''}><summary><div><div class="rn">${head}${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
