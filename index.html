@@ -171,7 +171,11 @@ h2{font-size:24px}}
 .lines li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 .lines li:last-child{border-bottom:0}
 #rm{margin-top:16px}
+#item{container-type:inline-size}
+@container (max-width:620px){.calc{grid-template-columns:minmax(0,1fr)}.calc .row label{flex:1 1 140px}}
 @media(max-width:600px){.calc{grid-template-columns:minmax(0,1fr)}}
+.res .lines li>span:first-child{min-width:0}
+.res .lines li>:last-child{white-space:nowrap;text-align:right}
 </style>
   <section class="card" id="item" aria-labelledby="iname">
     <div class="hd"><h2 id="iname">Pick an item</h2><span id="isig"></span></div>
