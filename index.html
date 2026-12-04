@@ -115,6 +115,7 @@ tr.on{background:rgba(255,209,0,.10)}
 @keyframes flash{0%,40%{background:rgba(255,209,0,.38)}100%{background:rgba(255,209,0,.10)}}
 tr.flash{animation:flash 1.8s ease-out}
 .nmw{display:flex;align-items:center;gap:8px}.nmw .nm{flex:1 1 auto;width:auto}
+.unpin.off{border-color:var(--line2);background:rgba(0,0,0,.35);color:var(--ink)}
 .unpin{flex:none;min-height:32px;padding:0 10px;border-radius:99px;border:1px solid #ffd100;background:rgba(255,209,0,.12);color:#ffd100;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .back{display:none;margin:-4px 0 10px;min-height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:rgba(0,0,0,.35);color:var(--ink);font-weight:600;font-size:14px;cursor:pointer}
 @media(max-width:1099px){.back{display:inline-flex;align-items:center}}
@@ -191,7 +192,7 @@ h2{font-size:24px}}
 </style>
   <section class="card" id="item" aria-labelledby="iname">
     <button class="back" id="back" type="button">&#8593; Back to watchlist</button>
-    <div class="hd"><h2 id="iname">Pick an item</h2><span id="isig"></span></div>
+    <div class="hd"><h2 id="iname">Pick an item</h2><span class="nmw"><span id="isig"></span><button class="unpin" id="pinb" type="button"></button></span></div>
     <div class="big" id="iprice"></div>
     <p class="mute small" id="imeta"></p>
     <div class="figs" id="ifigs"></div>
@@ -372,7 +373,7 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
@@ -380,7 +381,7 @@ function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
   if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
   if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;{const k=parseInt(v.bcap,10);if(k>=1&&k<=1000)c.bcap=k}
-  c.cmp=!!v.cmp;if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
+  c.cmp=!!v.cmp;if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
@@ -465,7 +466,7 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   const rows=C.items.map(it=>{const r=P.get(String(it.id));return{it,r,h:HM.get(String(it.id)),a:AM.get(String(it.id)),sg:signal(it,r)}}).sort((a,b)=>{
     if(sk==='item')return sg*byName(a,b);if(sk==='sig')return sg*(pr[a.sg[0]]-pr[b.sg[0]])||byName(a,b);
     const x=val(a,sk),y=val(b,sk);if(x==null&&y==null)return byName(a,b);if(x==null)return 1;if(y==null)return -1;return sg*(x-y)||byName(a,b)});
-  if(PIN&&!item(PIN))PIN=0;{const k=rows.findIndex(x=>x.it.id===PIN);if(k>0)rows.unshift(rows.splice(k,1)[0])}
+  C.pins=C.pins.filter(id=>item(id));if(C.pins.length){const pi=new Map(C.pins.map((id,i)=>[id,i])),pinned=rows.filter(x=>pi.has(x.it.id)).sort((a,b)=>pi.get(a.it.id)-pi.get(b.it.id));rows.splice(0,rows.length,...pinned,...rows.filter(x=>!pi.has(x.it.id)))}
   $$('.wl th[data-s]').forEach(th=>{if(th.dataset.s===sk)th.setAttribute('aria-sort',dir==='desc'?'descending':'ascending');else th.removeAttribute('aria-sort')});
   const wv=sk+':'+dir;if([...$('#wsel').options].some(o=>o.value===wv))$('#wsel').value=wv;
   if(!item(C.sel))C.sel=rows[0]?rows[0].it.id:null;
@@ -477,7 +478,7 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   const fcell=(x,ok,lab)=>`<td class="num" data-l="${lab}">${loading?'…':!ok?'<span class="mute">Couldn\'t load</span>':pp(x)!=null?`${money(pp(x))}<span class="sub2">${nfmt(x.qty)} listed</span>`:'<span class="mute">Not listed</span>'}</td>`;
   const atc=(h,a)=>{const hp=pp(h),ap=pp(a);if(loading)return'…';if(!POok)return'<span class="mute">—</span>';if(hp==null&&ap==null)return'<span class="mute">Not listed</span>';if(ap==null)return'<span class="fh">Only Horde</span>';if(hp==null)return'<span class="fa">Only Alliance</span>';if(hp===ap)return'Same price';
     return hp<ap?`<span class="fh">Horde</span><span class="sub2">${Math.round((ap-hp)/ap*100)}% less</span>`:`<span class="fa">Alliance</span><span class="sub2">${Math.round((hp-ap)/hp*100)}% less</span>`};
-  const nameCell=it=>`<td><div class="nmw"><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button>${it.id===PIN?`<button class="unpin" type="button" aria-label="Unpin ${esc(it.name)}">Pinned &#215;</button>`:''}</div></td>`,sigCell=sg=>`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
+  const nameCell=it=>`<td><div class="nmw"><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button>${C.pins.includes(it.id)?`<button class="unpin" type="button" data-unpin="${it.id}" aria-label="Unpin ${esc(it.name)}">Pinned &#215;</button>`:''}</div></td>`,sigCell=sg=>`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
   $('#wl').innerHTML=rows.length?rows.map(({it,r,h,a,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
     if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg)}</tr>`;
     return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Median">${loading?'…':money(r&&r.med)}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
@@ -495,7 +496,7 @@ async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetai
 function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forEach(e=>e.style.display=on?'':'none');
   if(!on){$('#iname').textContent='Pick an item';$('#isig').innerHTML='';return}
   const r=P.get(String(it.id)),sg=signal(it,r),d=detail&&detail.tag===mid()+'|'+it.id+'|'+C.range?detail:null,p=r&&(r.min??r.med);
-  $('#iname').innerHTML=`${ico(it.id)}<span class="${qc(it.id)}">${esc(it.name)}</span>`;$('#isig').innerHTML=`<span class="sig ${sg[0]}">${sg[1]}</span>`;
+  $('#iname').innerHTML=`${ico(it.id)}<span class="${qc(it.id)}">${esc(it.name)}</span>`;{const on=C.pins.includes(it.id),b=$('#pinb');b.textContent=on?'Pinned \u00d7':'Pin to top';b.classList.toggle('off',!on);b.setAttribute('aria-pressed',String(on))}$('#isig').innerHTML=`<span class="sig ${sg[0]}">${sg[1]}</span>`;
   $('#iprice').innerHTML=r?money(p):'<span class="mute">…</span>';
   const url=d&&d.url||`https://ahledger.com/items/${it.id}-${slug(it.name)}/${mid()}`;
   $('#imeta').innerHTML=`${r&&r.min!=null?'Cheapest listing':'Median price'} in ${esc(mlabel())}${d&&d.at?` · scanned ${esc(ago(d.at))}${d.src?' ('+esc(d.src)+')':''}`:''} · <a href="${esc(url)}" rel="nofollow" target="_blank">Prices from AHledger</a>`;
@@ -543,10 +544,11 @@ $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist(
   let p='denied';try{p=await Notification.requestPermission()}catch{}C.notify=p==='granted';persist();render();if(!C.notify)status('Alerts are blocked for this site in your browser settings.','warn')});
 const FIRST={item:'asc',min:'asc',med:'desc',v7:'asc',qty:'desc',spd:'desc',sig:'asc',fh:'asc',fa:'asc',best:'desc'};
 $('#vw').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const c=b.dataset.v==='cmp';if(c===C.cmp)return;C.cmp=c;persist();render()});
-$('#wl').addEventListener('click',e=>{if(e.target.closest('.unpin')){e.stopPropagation();PIN=0;render()}},true);
-$('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;PIN=0;const k=b.dataset.s;
+function setPin(id,on){C.pins=C.pins.filter(x=>x!==id);if(on)C.pins.unshift(id);persist();render()}
+$('#wl').addEventListener('click',e=>{const u=e.target.closest('[data-unpin]');if(u){e.stopPropagation();setPin(+u.dataset.unpin,false)}},true);
+$('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;const k=b.dataset.s;
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
-$('#wsel').addEventListener('change',()=>{PIN=0;const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
+$('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
 $('#wl').addEventListener('click',e=>{const b=e.target.closest('.nm');if(!b)return;C.sel=+b.dataset.id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
 /* Item search: bundled list of tradeable item names (items.txt), loaded on first use */
 let ITEMDB=null,itemLoad=null,sList=[],sIdx=-1;
@@ -562,12 +564,13 @@ function renderSugg(){const u=$('#sugg'),open=sList.length>0;u.hidden=!open;$('#
   u.innerHTML=sList.map((it,i)=>`<li><button type="button" role="option" data-sid="${it.id}" aria-selected="${i===sIdx}"><span class="q${it.q}">${esc(it.name)}</span><span class="id">${item(it.id)?'On your watchlist':'ID '+it.id}</span></button></li>`).join('')}
 function addItem(id,name,q){$('#aerr').textContent='';$('#addn').value='';sList=[];sIdx=-1;renderSugg();if(q!=null)meta(id,null,q);
   if(!item(id)){if(C.items.length>=100){$('#aerr').textContent='The watchlist holds up to 100 items.';return}C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'})}
-  C.sel=id;persist();PIN=id;FL={id,t:Date.now()};render();busy=false;refresh();jumpTo(id)}
-let FL={id:0,t:0},PIN=0;
+  C.sel=id;C.pins=[id,...C.pins.filter(x=>x!==id)].slice(0,100);persist();FL={id,t:Date.now()};render();busy=false;refresh();jumpTo(id)}
+let FL={id:0,t:0};
 function rowOf(id){return document.querySelector(`#wl tr[data-row="${id}"]`)}
 function jumpTo(id){requestAnimationFrame(()=>{const r=rowOf(id);if(!r)return;const sc=r.closest('.scroll');
   if(innerWidth>=1100){const y=$('main').getBoundingClientRect().top+scrollY-8;if(scrollY>y+40)scrollTo({top:y,behavior:'smooth'});if(sc)sc.scrollTo({top:0,behavior:'smooth'})}
   else r.scrollIntoView({behavior:'smooth',block:'nearest'})})}
+$('#pinb').addEventListener('click',()=>{if(C.sel)setPin(C.sel,!C.pins.includes(C.sel))});
 $('#back').addEventListener('click',()=>{const r=rowOf(C.sel);FL={id:C.sel,t:Date.now()};render();const r2=rowOf(C.sel)||r;(r2||$('#wlh')).scrollIntoView({behavior:'smooth',block:'center'})});
 $('#addn').addEventListener('focus',()=>{loadItems()});
 $('#addn').addEventListener('input',async()=>{const v=$('#addn').value;$('#aerr').textContent='';
