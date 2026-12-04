@@ -102,6 +102,11 @@ th[aria-sort] .sh{color:var(--ink)}
 th[aria-sort=ascending] .sh::after{content:" \25B2";font-size:10px}
 th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .wsort{display:none;max-width:280px;margin-top:10px}
+.sugg{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line2);border-radius:8px;background:var(--well);max-height:360px;overflow:auto}
+.sugg button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 12px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;font-weight:600}
+.sugg li:last-child button{border-bottom:0}
+.sugg button[aria-selected=true],.sugg button:hover{background:rgba(255,209,0,.10)}
+.sugg .id{color:var(--mut);font-size:13px;font-weight:400;white-space:nowrap}
 .vw{margin:0 0 12px}
 .sub2{display:block;font-size:13px;color:var(--mut);font-weight:400}
 .fh{color:#ff7a6b;font-weight:700}.fa{color:#6fa8ff;font-weight:700}
@@ -136,12 +141,12 @@ h2{font-size:24px}}
     <div class="hd"><h2 id="wlh">Watchlist</h2><span class="mute small" id="mkname"></span></div>
     <p class="sum" id="sum"></p>
     <div class="chips vw" id="vw" role="group" aria-label="Watchlist view"><button class="chip" data-v="one">This market</button><button class="chip" data-v="cmp">Horde vs Alliance</button></div>
-    <form id="addf" class="row">
-      <input id="addn" list="itemlist" placeholder="Add an item, or paste its AHledger link or ID" autocomplete="off" aria-label="Item to add">
+    <form id="addf" class="row" autocomplete="off">
+      <input id="addn" placeholder="Add any item by name, AHledger link or ID" autocomplete="off" aria-label="Item to add" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
       <button class="btn">Add</button>
     </form>
+    <ul class="sugg" id="sugg" role="listbox" aria-label="Matching items" hidden></ul>
     <p class="err" id="aerr"></p>
-    <datalist id="itemlist"></datalist>
     <label class="wsort">Sort by<select id="wsel"></select></label>
     <div class="scroll">
       <table class="wl">
@@ -336,7 +341,6 @@ const RS={normal:'Normal',pvp:'PvP',rp:'RP',rppvp:'RP-PvP'},FS={alliance:'Allian
 const CAT=`12717|Plans: Lionheart Helm;18518|Pattern: Hide of the Wild;18414|Pattern: Belt of the Archmage;15051|Black Dragonscale Shoulders;20539|Runed Stygian Belt;6456|Acidic Slime;8150|Deeprock Salt;275682|Excitable Slime;11165|Formula: Enchant Weapon - Lesser Elemental Slayer;5543|Plans: Iridescent Hammer;21071|Raw Sagefish;254046|Pattern: Golden Cord;264140|Craftsman's Writ: Truesilver Transformer;264159|Craftsman's Writ: Ghostweave Vest;264074|Craftsman's Writ: Golden Scale Coif;277492|Scroll of Khadgar's Unlocking;278265|Nutritious Slime Sludge;5165|Sunscale Feather;1081|Crisp Spider Meat;5075|Blood Shard;774|Malachite;20747|Lesser Mana Oil;4306|Silk Cloth;2589|Linen Cloth;20750|Wizard Oil;3404|Buzzard Wing;14342|Mooncloth;18335|Pristine Black Diamond;12363|Arcane Crystal;2515|Sharp Arrow;8069|Crafted Solid Shot;3030|Razor Arrow;15997|Thorium Shells;11285|Jagged Arrow;8068|Crafted Heavy Shot;3033|Solid Shot;10512|Hi-Impact Mithril Slugs;260631|Arcane Wine;4092|Prismatic Basilisk Scale;264091|Craftsman's Writ: Dark Iron Bomb;264072|Craftsman's Writ: Blue Glittering Axe;264087|Craftsman's Writ: Fire Goggles;264107|Craftsman's Writ: Shadoweave Robe;264076|Craftsman's Writ: Wicked Mithril Blade;264137|Craftsman's Writ: Gnomish Alarm-O-Bot;8067|Crafted Light Shot;18042|Thorium Headed Arrow;2516|Light Shot;2519|Heavy Shot;10513|Mithril Gyro-Shot;13755|Raw Winter Squid;14047|Runecloth;4592|Longjaw Mud Snapper;2512|Rough Arrow;2318|Light Leather;9399|Precision Arrow;4304|Thick Leather;10940|Strange Dust;3465|Exploding Shot;11284|Accurate Slugs;2319|Medium Leather;18945|Dark Iron Residue;6289|Raw Longjaw Mud Snapper;12404|Dense Sharpening Stone;765|Silverleaf;11184|Blue Power Crystal;6358|Oily Blackmouth;3464|Feathered Arrow;6359|Firefin Snapper;2581|Heavy Linen Bandage;11083|Soul Dust;13422|Stonescale Eel;6362|Raw Rockscale Cod;8170|Rugged Leather;730|Murloc Eye;13466|Plaguebloom;8153|Wildvine;3860|Mithril Bar;10620|Thorium Ore;4603|Raw Spotted Yellowtail;3356|Kingsblood;13465|Mountain Silversage;4234|Heavy Leather;12365|Dense Stone;13927|Cooked Glossy Mightfish;4461|Raptor Hide;249428|Pristine Hide;7912|Solid Stone;13423|Stonescale Oil;12359|Thorium Bar;2838|Heavy Stone;2934|Ruined Leather Scraps;2678|Mild Spices;11188|Yellow Power Crystal;13935|Baked Salmon;17056|Light Feather;4357|Rough Blasting Powder;2835|Rough Stone;2841|Bronze Bar;3530|Wool Bandage;3575|Iron Bar;10938|Lesser Magic Essence;11185|Green Power Crystal;4338|Mageweave Cloth;2321|Fine Thread;8365|Raw Mithril Head Trout;6889|Small Egg;13930|Filet of Redgill;13758|Raw Redgill;248825|Fel Leather;11186|Red Power Crystal;16204|Illusion Dust;2836|Coarse Stone;13928|Grilled Squid;6370|Blackmouth Oil;3357|Liferoot;2449|Earthroot;769|Chunk of Boar Meat;6308|Raw Bristle Whisker Catfish;13890|Raw Plated Armorfish;3358|Khadgar's Whisker;6657|Savory Deviate Delight;13760|Raw Sunscale Salmon;13759|Raw Nightfin Snapper;8831|Purple Lotus;6450|Silk Bandage;4289|Salt;5997|Elixir of Minor Defense;18045|Tender Wolf Steak;12208|Tender Wolf Meat;13754|Raw Glossy Mightfish;15420|Ironfeather;2452|Swiftthistle`.split(';').map(x=>{const i=x.indexOf('|');return[+x.slice(0,i),x.slice(i+1)]});
 const BYNAME=new Map(CAT.map(([i,n])=>[n.toLowerCase(),i])),BYID=new Map(CAT);
 const DEF=[14047,10620,12359,12363,4338,4306,2589,4304,8170,3860,13465,13466,16204,14342];
-$('#itemlist').innerHTML=CAT.map(([,n])=>n).sort().map(n=>`<option value="${esc(n)}">`).join('');
 
 const num=v=>typeof v==='number'&&isFinite(v)?v:(typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?+v:null);
 const META=new Map(),TRIED=new Set(),ICON=/^https:\/\/render\.worldofwarcraft\.com\//;
@@ -535,12 +539,33 @@ $('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
 $('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
 $('#wl').addEventListener('click',e=>{const b=e.target.closest('.nm');if(!b)return;C.sel=+b.dataset.id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
-$('#addf').addEventListener('submit',e=>{e.preventDefault();const v=$('#addn').value.trim();if(!v)return;
-  const u=v.match(/items\/(\d+)/)||v.match(/^(\d+)$/),id=u?+u[1]:BYNAME.get(v.toLowerCase());
-  if(!id){$('#aerr').textContent='Item not in the quick list. Paste its AHledger item link or its item ID.';return}$('#aerr').textContent='';$('#addn').value='';
-  if(!item(id)){if(C.items.length>=100){$('#aerr').textContent='The watchlist holds up to 100 items.';return}
-    const nm=BYID.get(id)||(v.match(/items\/\d+-([a-z0-9-]+)/)?.[1]||'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())||'Item '+id;C.items.push({id,name:nm,buy:null,sell:null,kind:'c'})}
-  C.sel=id;persist();render();busy=false;refresh()});
+/* Item search: bundled list of tradeable item names (items.txt), loaded on first use */
+let ITEMDB=null,itemLoad=null,sList=[],sIdx=-1;
+function loadItems(){if(ITEMDB)return Promise.resolve(ITEMDB);if(itemLoad)return itemLoad;
+  itemLoad=fetch('items.txt').then(r=>r.ok?r.text():Promise.reject(new Error('HTTP '+r.status))).then(t=>{const a=[],ids=new Set();
+    for(const ln of t.split('\n')){if(!ln||ln[0]==='#')continue;const p=ln.split('\t'),id=+p[0];if(id&&p[1]){ids.add(id);a.push({id,name:p[1],lc:p[1].toLowerCase(),q:+p[2]||0})}}
+    for(const[id,n]of CAT)if(!ids.has(id))a.push({id,name:n,lc:n.toLowerCase(),q:1});ITEMDB=a;return a})
+    .catch(()=>{ITEMDB=CAT.map(([id,n])=>({id,name:n,lc:n.toLowerCase(),q:1}));return ITEMDB});return itemLoad}
+function findItems(v){const q=v.trim().toLowerCase().replace(/\s+/g,' ');if(q.length<2||!ITEMDB)return[];const words=q.split(' '),out=[];
+  for(const it of ITEMDB){if(!words.every(w=>it.lc.includes(w)))continue;out.push([it.lc===q?0:it.lc.startsWith(q)?1:it.lc.includes(q)?2:3,it])}
+  out.sort((a,b)=>a[0]-b[0]||a[1].name.length-b[1].name.length||a[1].lc.localeCompare(b[1].lc));return out.slice(0,8).map(x=>x[1])}
+function renderSugg(){const u=$('#sugg'),open=sList.length>0;u.hidden=!open;$('#addn').setAttribute('aria-expanded',String(open));
+  u.innerHTML=sList.map((it,i)=>`<li><button type="button" role="option" data-sid="${it.id}" aria-selected="${i===sIdx}"><span class="q${it.q}">${esc(it.name)}</span><span class="id">${item(it.id)?'On your watchlist':'ID '+it.id}</span></button></li>`).join('')}
+function addItem(id,name,q){$('#aerr').textContent='';$('#addn').value='';sList=[];sIdx=-1;renderSugg();if(q!=null)meta(id,null,q);
+  if(!item(id)){if(C.items.length>=100){$('#aerr').textContent='The watchlist holds up to 100 items.';return}C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'})}
+  C.sel=id;persist();render();busy=false;refresh()}
+$('#addn').addEventListener('focus',()=>{loadItems()});
+$('#addn').addEventListener('input',async()=>{const v=$('#addn').value;$('#aerr').textContent='';
+  if(/^\s*\d+\s*$|items\/\d+/.test(v)){sList=[];renderSugg();return}await loadItems();if($('#addn').value!==v)return;sList=findItems(v);sIdx=sList.length?0:-1;renderSugg()});
+$('#addn').addEventListener('keydown',e=>{if(!sList.length)return;
+  if(e.key==='ArrowDown'){e.preventDefault();sIdx=(sIdx+1)%sList.length;renderSugg()}else if(e.key==='ArrowUp'){e.preventDefault();sIdx=(sIdx-1+sList.length)%sList.length;renderSugg()}else if(e.key==='Escape'){sList=[];renderSugg()}});
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('[data-sid]');if(!b)return;const it=sList.find(x=>x.id===+b.dataset.sid);if(it)addItem(it.id,it.name,it.q)});
+document.addEventListener('click',e=>{if(sList.length&&!e.target.closest('#addf,#sugg')){sList=[];renderSugg()}});
+$('#addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('#addn').value.trim();if(!v)return;
+  const u=v.match(/items\/(\d+)/)||v.match(/^(\d+)$/);
+  if(u){const id=+u[1];await loadItems();const k=ITEMDB.find(x=>x.id===id);return addItem(id,k?k.name:BYID.get(id)||(v.match(/items\/\d+-([a-z0-9-]+)/)?.[1]||'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),k?k.q:null)}
+  await loadItems();const pick=(sIdx>=0&&sList[sIdx])||findItems(v)[0];
+  if(!pick){$('#aerr').textContent='No tradeable item by that name. Check the spelling, or paste its AHledger item link or ID.';return}addItem(pick.id,pick.name,pick.q)});
 for(const[id,f]of[['#tb','buy'],['#ts','sell']])$(id).addEventListener('change',()=>{const raw=$(id).value.trim(),v=raw?pm(raw,'g'):null;
   if(raw&&!(v>0)){$('#terr').textContent='Can\'t read that target. Try 1g 20s 5c, 45s or 1.5g.';return}$('#terr').textContent='';const it=item(C.sel);if(it){it[f]=v;persist();render()}});
 $('#tk').addEventListener('change',()=>{const it=item(C.sel);if(it){it.kind=$('#tk').value;persist();render()}});

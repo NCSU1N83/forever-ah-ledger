@@ -16,7 +16,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
 - **Horde vs Alliance:** switch the watchlist to compare both factions side by side (cheapest, units listed, and which side is cheaper). Each item also shows where it's listed. Blackwater, the neutral house, isn't tracked by AHledger, so the app links to the item's wow.gg page instead.
 - **Looks like the game:** item icons, names coloured by quality, and a tooltip-style dark theme
-- **Add any item** by name, AHledger item link or item ID
+- **Add any item** by typing its name (suggestions come from a bundled list of about 13,850 tradeable items), or by pasting an AHledger item link or item ID
 - **Move your watchlist** between devices with Copy settings and Paste settings
 
 ## Install on your phone
@@ -39,6 +39,8 @@ The whole app is a single `index.html` with no build step or server. It's publis
 ## Credits
 
 Prices from [AHledger](https://ahledger.com). Free for personal and community use under [AHledger's terms](https://ahledger.com/developers), which require this credit.
+
+Item-name search uses data derived from [wow-classic-items](https://github.com/nexus-devs/wow-classic-items) (MIT License); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Not affiliated with AHledger or Blizzard Entertainment. World of Warcraft, item names and item icons are trademarks or property of Blizzard Entertainment; icons load from Blizzard's own image server.
 
