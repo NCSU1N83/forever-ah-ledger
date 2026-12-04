@@ -107,7 +107,11 @@ th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .sugg li:last-child button{border-bottom:0}
 .sugg button[aria-selected=true],.sugg button:hover{background:rgba(255,209,0,.10)}
 .sugg .id{color:var(--mut);font-size:13px;font-weight:400;white-space:nowrap}
-.vw{margin:0 0 12px}
+.vw{margin:0}
+.vwrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px}
+#snote{margin:-4px 0 10px}
+.chip.danger{border-color:#8a3a35;color:var(--neg)}
+.rmv{flex:none;min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #8a3a35;background:rgba(255,90,79,.12);color:var(--neg);font-weight:700;font-size:13px;cursor:pointer}
 .sub2{display:block;font-size:13px;color:var(--mut);font-weight:400}
 .fh{color:#ff7a6b;font-weight:700}.fa{color:#6fa8ff;font-weight:700}
 .wtab{margin-top:4px}.wtab tr.me td{background:rgba(255,209,0,.08)}
@@ -147,7 +151,9 @@ h2{font-size:24px}}
   <section class="card wlc" aria-labelledby="wlh">
     <div class="hd"><h2 id="wlh">Watchlist</h2><span class="mute small" id="mkname"></span></div>
     <p class="sum" id="sum"></p>
-    <div class="chips vw" id="vw" role="group" aria-label="Watchlist view"><button class="chip" data-v="one">This market</button><button class="chip" data-v="cmp">Horde vs Alliance</button></div>
+    <div class="vwrow"><div class="chips vw" id="vw" role="group" aria-label="Watchlist view"><button class="chip" data-v="one">This market</button><button class="chip" data-v="cmp">Horde vs Alliance</button></div>
+      <div class="chips vw"><button class="chip" id="wed" type="button" aria-pressed="false">Edit list</button><button class="chip danger" id="wclr" type="button" hidden>Remove all</button></div></div>
+    <p class="small mute" id="snote" hidden>The first 14 items are starters the app adds for new users. Tap <b>Edit list</b> to remove any of them.</p>
     <form id="addf" class="row" autocomplete="off">
       <input id="addn" placeholder="Add any item by name, AHledger link or ID" autocomplete="off" aria-label="Item to add" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
       <button class="btn">Add</button>
@@ -335,7 +341,7 @@ h2{font-size:24px}}
       <div class="row">
         <button class="btn ghost" id="ex">Copy settings</button>
         <button class="btn ghost" id="im">Paste settings</button>
-        <button class="btn ghost" id="rs">Reset watchlist</button>
+        <button class="btn ghost" id="rs">Restore starter items</button>
       </div>
       <p class="small mute" id="fmsg"></p>
       <textarea id="ftx" rows="4" hidden aria-label="Settings text"></textarea>
@@ -378,7 +384,7 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],edited:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
@@ -386,7 +392,7 @@ function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
   if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
   if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;{const k=parseInt(v.bcap,10);if(k>=1&&k<=1000)c.bcap=k}
-  c.cmp=!!v.cmp;if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','ty','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k==='med'?'ty':v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
+  c.cmp=!!v.cmp;c.edited=!!v.edited;if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','ty','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k==='med'?'ty':v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
 
@@ -469,6 +475,8 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
     :[['sig:asc','Signal (buy and sell first)'],['item:asc','Item name'],['min:asc','Cheapest, low to high'],['min:desc','Cheapest, high to low'],['ty:asc','Typical 24h price, low to high'],['ty:desc','Typical 24h price, high to low'],['v7:asc','Most under 7-day median'],['v7:desc','Most over 7-day median'],['qty:desc','Most listed'],['spd:desc','Most sold per day']];
   $('#wsel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
   $$('#vw .chip').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v==='cmp')===C.cmp)));
+  if(!C.items.length)EDIT=false;$('#wed').hidden=!C.items.length;$('#wed').setAttribute('aria-pressed',String(EDIT));$('#wed').textContent=EDIT?'Done':'Edit list';$('#wclr').hidden=!EDIT;
+  $('#snote').hidden=EDIT||C.edited||!DEF.every(id=>item(id));
   const val=(x,k)=>{const r=x.r,p=pp(r);if(k==='fh')return pp(x.h);if(k==='fa')return pp(x.a);if(k==='best'){const h=pp(x.h),a=pp(x.a);return h!=null&&a!=null?Math.abs(h-a)/Math.min(h,a):null}
     return k==='min'?p:k==='ty'?t24(r):k==='qty'?r&&r.qty:k==='spd'?r&&r.spd:k==='v7'?(r&&p!=null&&r.m7?(p-r.m7)/r.m7:null):null};
   const{k:sk,dir}=C.wsort,sg=dir==='desc'?-1:1,byName=(a,b)=>a.it.name.localeCompare(b.it.name);
@@ -487,10 +495,10 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
   const fcell=(x,ok,lab)=>`<td class="num" data-l="${lab}">${loading?'…':!ok?'<span class="mute">Couldn\'t load</span>':pp(x)!=null?`${money(pp(x))}<span class="sub2">${nfmt(x.qty)} listed</span>`:'<span class="mute">Not listed</span>'}</td>`;
   const atc=(h,a)=>{const hp=pp(h),ap=pp(a);if(loading)return'…';if(!POok)return'<span class="mute">—</span>';if(hp==null&&ap==null)return'<span class="mute">Not listed</span>';if(ap==null)return'<span class="fh">Only Horde</span>';if(hp==null)return'<span class="fa">Only Alliance</span>';if(hp===ap)return'Same price';
     return hp<ap?`<span class="fh">Horde</span><span class="sub2">${Math.round((ap-hp)/ap*100)}% less</span>`:`<span class="fa">Alliance</span><span class="sub2">${Math.round((hp-ap)/hp*100)}% less</span>`};
-  const nameCell=it=>`<td><div class="nmw"><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button>${C.pins.includes(it.id)?`<button class="unpin" type="button" data-unpin="${it.id}" aria-label="Unpin ${esc(it.name)}">Pinned &#215;</button>`:''}</div></td>`,sigCell=sg=>`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
+  const nameCell=it=>`<td><div class="nmw"><button class="nm ${qc(it.id)}" data-id="${it.id}">${ico(it.id)}<span>${esc(it.name)}</span></button>${C.pins.includes(it.id)?`<button class="unpin" type="button" data-unpin="${it.id}" aria-label="Unpin ${esc(it.name)}">Pinned &#215;</button>`:''}</div></td>`,sigCell=(sg,it)=>EDIT?`<td><button class="rmv" type="button" data-rm="${it.id}" aria-label="Remove ${esc(it.name)}">Remove</button></td>`:`<td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td>`;
   $('#wl').innerHTML=rows.length?rows.map(({it,r,h,a,sg})=>{const p=r&&(r.min??r.med),v=r&&p!=null&&r.m7?(p-r.m7)/r.m7:null;
-    if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg)}</tr>`;
-    return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Typical 24h">${loading?'…':money(t24(r))}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td><td><span class="sig ${loading?'wait':sg[0]}">${loading?'…':sg[1]}</span></td></tr>`}).join('')
+    if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg,it)}</tr>`;
+    return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Typical 24h">${loading?'…':money(t24(r))}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td>${sigCell(sg,it)}</tr>`}).join('')
     :`<tr><td colspan="${cols.length}" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
   renderDetail()}
 
@@ -556,7 +564,7 @@ $('#al').addEventListener('click',async()=>{if(C.notify){C.notify=false;persist(
 const FIRST={item:'asc',min:'asc',med:'desc',v7:'asc',qty:'desc',spd:'desc',sig:'asc',fh:'asc',fa:'asc',best:'desc'};
 $('#vw').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const c=b.dataset.v==='cmp';if(c===C.cmp)return;C.cmp=c;persist();render()});
 function setPin(id,on){C.pins=C.pins.filter(x=>x!==id);if(on)C.pins.unshift(id);persist();render()}
-$('#wl').addEventListener('click',e=>{const u=e.target.closest('[data-unpin]');if(u){e.stopPropagation();setPin(+u.dataset.unpin,false)}},true);
+$('#wl').addEventListener('click',e=>{const rb=e.target.closest('[data-rm]');if(rb){e.stopPropagation();removeItem(+rb.dataset.rm);return}const u=e.target.closest('[data-unpin]');if(u){e.stopPropagation();setPin(+u.dataset.unpin,false)}},true);
 $('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;const k=b.dataset.s;
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
 $('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
@@ -601,15 +609,20 @@ $('#tk').addEventListener('change',()=>{const it=item(C.sel);if(it){it.kind=$('#
 for(const[id,f]of[['#cp','price'],['#cq','qty'],['#cd','dep']])$(id).addEventListener('input',()=>{cd[f]=$(id).value;calc()});
 $('#cc').addEventListener('change',()=>{const v=parseFloat($('#cc').value);if(v>=0&&v<100){C.cut=v;persist();calc()}else $('#cc').value=C.cut});
 $('#rng').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b||b.dataset.r===C.range)return;C.range=b.dataset.r;persist();renderDetail();loadDetail()});
-$('#rm').addEventListener('click',()=>{const i=C.items.findIndex(x=>x.id===C.sel);if(i<0)return;C.items.splice(i,1);C.sel=C.items[0]?C.items[0].id:null;persist();render();loadDetail()});
+let EDIT=false,clrArm=0;
+function removeItem(id){const i=C.items.findIndex(x=>x.id===id);if(i<0)return;C.items.splice(i,1);C.pins=C.pins.filter(x=>x!==id);C.edited=true;if(C.sel===id)C.sel=C.items[0]?C.items[0].id:null;persist();render();loadDetail()}
+$('#rm').addEventListener('click',()=>{if(C.sel)removeItem(C.sel)});
+$('#wed').addEventListener('click',()=>{EDIT=!EDIT;render()});
+$('#wclr').addEventListener('click',()=>{if(!clrArm){clrArm=setTimeout(()=>{clrArm=0;$('#wclr').textContent='Remove all'},4000);$('#wclr').textContent='Tap again to remove all';return}
+  clearTimeout(clrArm);clrArm=0;$('#wclr').textContent='Remove all';C.items=[];C.pins=[];C.sel=null;C.edited=true;EDIT=false;persist();render();loadDetail()});
 $('#ex').addEventListener('click',async()=>{const t=JSON.stringify({app:'forever-ah-ledger',v:2,...C});
   try{await navigator.clipboard.writeText(t);$('#fmsg').textContent='Copied. Paste it into the app on your other device.';$('#ftx').hidden=true;$('#fgo').hidden=true}
   catch{$('#ftx').hidden=false;$('#ftx').value=t;$('#ftx').select();$('#fgo').hidden=true;$('#fmsg').textContent='Copying was blocked, so select the text below and copy it.'}});
 $('#im').addEventListener('click',()=>{$('#ftx').hidden=false;$('#ftx').value='';$('#ftx').focus();$('#fgo').hidden=false;$('#fmsg').textContent='Paste the copied settings below, then load them.'});
 $('#ld').addEventListener('click',()=>{try{const v=JSON.parse($('#ftx').value);if(!v||!Array.isArray(v.items))throw 0;C=norm(v);persist();$('#ftx').hidden=true;$('#fgo').hidden=true;$('#fmsg').textContent='Loaded.';P=new Map();last=0;first=true;render();busy=false;refresh()}
   catch{$('#fmsg').textContent='That doesn\'t look like settings copied from this app.'}});
-let armed=0;$('#rs').addEventListener('click',()=>{if(!armed){armed=setTimeout(()=>{armed=0;$('#rs').textContent='Reset watchlist'},4000);$('#rs').textContent='Tap again to reset';return}
-  clearTimeout(armed);armed=0;$('#rs').textContent='Reset watchlist';const mk=C.mk;C=fresh();C.mk=mk;persist();render();busy=false;refresh()});
+let armed=0;$('#rs').addEventListener('click',()=>{if(!armed){armed=setTimeout(()=>{armed=0;$('#rs').textContent='Restore starter items'},4000);$('#rs').textContent='Tap again to replace your list';return}
+  clearTimeout(armed);armed=0;$('#rs').textContent='Restore starter items';const mk=C.mk;C=fresh();C.mk=mk;persist();render();busy=false;refresh()});
 
 /* ---------- Professions ---------- */
 const PDEF=['alchemy','blacksmithing','cooking','enchanting','engineering','first-aid','leatherworking','mining','tailoring'];

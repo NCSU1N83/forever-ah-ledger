@@ -18,6 +18,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Looks like the game:** item icons, names coloured by quality, and a tooltip-style dark theme
 - **Add any item** by typing its name (suggestions come from a bundled list of about 13,850 tradeable items), or by pasting an AHledger item link or item ID
 - **Pins:** items you add or search for are pinned to the top of the watchlist, whatever the sort, until you tap **Pinned ×**. Pin or unpin any item from its item view. Pins are remembered.
+- **Edit list:** new users start with 14 common materials. Tap **Edit list** to remove any item (or **Remove all**), and **Restore starter items** at the bottom brings them back.
 - **Move your watchlist** between devices with Copy settings and Paste settings
 
 ## Install on your phone
