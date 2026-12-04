@@ -258,6 +258,8 @@ h2{font-size:24px}}
 .tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
 .tag.risk{color:var(--neg);border-color:#8a3a35}
 .all{margin:4px 0 8px}
+.cap{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);font-weight:500;min-height:44px}
+.cap input{width:76px;min-height:40px}
 @media(max-width:600px){#bl .rc summary{grid-template-columns:minmax(0,1fr)}#bl .mg{text-align:left;display:flex;gap:8px;align-items:baseline}#bl .mg strong{display:inline}.best{padding:12px 10px}}
 @media(max-width:600px){.rtab{font-size:13px}.mg strong{font-size:16px}}
 </style>
@@ -269,8 +271,9 @@ h2{font-size:24px}}
       <div class="hd"><h3 style="margin:0">Best crafts today</h3><button class="chip" id="bcf" aria-expanded="false">My professions</button></div>
       <div id="bcfg" hidden>
         <p class="small mute">Tick the professions you have and enter your skill in each. Only recipes you can already make are ranked.</p><div class="cfg" id="bcl"></div><button class="btn" id="bsv">Save</button></div>
-      <div class="chips" id="bso" role="group" aria-label="Rank by"><button class="chip" data-b="ppd">Profit per day</button><button class="chip" data-b="margin">Best margin</button><button class="chip" data-b="roi">Best return %</button></div>
-      <label class="chk"><input type="checkbox" id="brk"> Include risky picks</label>
+      <div class="chips" id="bso" role="group" aria-label="Rank by"><button class="chip" data-b="ppd">Your profit per day</button><button class="chip" data-b="margin">Best margin</button><button class="chip" data-b="roi">Best return %</button></div>
+      <div class="row" style="gap:6px 20px;align-items:center"><label class="cap">I can sell about <input id="bcap" type="number" inputmode="numeric" min="1" max="1000" value="10" aria-label="How many you can sell a day"> of each a day</label>
+      <label class="chk"><input type="checkbox" id="brk"> Include risky picks</label></div>
       <p class="sum" id="bsum"></p>
       <ol class="rlist" id="bl"></ol>
       <p class="small mute" id="bnote"></p>
@@ -358,14 +361,14 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false}}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
   c.sel=Number.isInteger(v.sel)?v.sel:(c.items[0]?c.items[0].id:null);if(num(v.cut)!=null&&v.cut<100)c.cut=v.cut;c.notify=!!v.notify;c.range=v.range==='7d'?'7d':'24h';
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
   if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
-  if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;
+  if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;{const k=parseInt(v.bcap,10);if(k>=1&&k<=1000)c.bcap=k}
   c.cmp=!!v.cmp;if(v.wsort&&['item','min','med','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function load(){try{return norm(JSON.parse(localStorage.getItem(STORE)))}catch{return fresh()}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(C))}catch{}}
@@ -615,10 +618,10 @@ function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#p
 const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
 function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.margin/r.cost:null,ok=(rank?'b:':'')+r.k;
   const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
-  const meta=e?`<span>Profit/day <b>${money(e.ppd)}</b></span><span>Margin <b>${money(r.margin)}</b> ${pct(e.roi)}</span><span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.skill??''}</span>`
+  const meta=e?`<span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Margin <b>${money(r.margin)}</b> ${pct(e.roi)}</span><span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.skill??''}</span>`
     :`<span>Materials <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
   const tags=e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
-  let big,lab;if(e&&C.bsort==='ppd'){big=money(e.ppd);lab='profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{big=r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin);lab=r.unp?'before unpriced':pc==null?'margin':pct(pc)}
+  let big,lab;if(e&&C.bsort==='ppd'){big=money(e.yp);lab='your profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{big=r.margin==null?'—':(r.margin>0?'+':'')+money(r.margin);lab=r.unp?'before unpriced':pc==null?'margin':pct(pc)}
   return`<li><details class="rc" data-k="${esc(ok)}"${openR.has(ok)?' open':''}><summary><div><div class="rn">${head}${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
       <div class="rm">${meta}</div>${tags}</div>
       <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${big}</strong><span class="small mute">${lab}</span></div></summary>
@@ -633,13 +636,13 @@ const RIDX=new Map(),BC=new Map();let BEST={tag:'',at:0,list:null,err:'',info:ne
 const tipPath=m=>mode==='slash'?m.replace(/\./g,'/'):m;
 async function getCraft(prof){const key=mid()+'|'+prof,c=BC.get(key);if(c&&Date.now()-c.at<9e5)return c.data;
   const d=normCraft(await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}&all=1`));d.recipes.forEach(r=>{r.prof=prof});BC.set(key,{at:Date.now(),data:d});return d}
-function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),qty=inf?inf.qty:null,roi=r.cost?r.margin/r.cost:null,ppd=r.ppd??(r.margin!=null&&spd!=null?r.margin*spd:null),tags=[],why=[];
+function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),qty=inf?inf.qty:null,roi=r.cost?r.margin/r.cost:null,ppd=r.ppd??(r.margin!=null&&spd!=null?r.margin*spd:null),yp=r.margin!=null&&spd!=null?r.margin*Math.min(C.bcap,spd):null,tags=[],why=[];
   if(r.unp)why.push('unpriced materials');if(roi!=null&&roi<.05)why.push('margin under 5%');if(r.margin!=null&&r.margin<50)why.push('margin under 50c');if(spd!=null&&spd<1)why.push('sells less than once a day');
   const days=qty!=null&&spd?qty/spd:null;if(days!=null&&days>3)tags.push(['flood',`Flooded: ${days>99?'99+':Math.round(days)} days of stock listed`]);
   const m7=BEST.spike.get(r.rid);if(m7&&r.price!=null&&r.price>m7*1.3)tags.push(['spike',`Price spike: ${pct((r.price-m7)/m7)} vs 7-day median`]);
   if(r.acq&&!/trainer/i.test(r.acq))tags.push(['drop',`Recipe from ${r.acq.toLowerCase()}`]);
-  return{r,spd,qty,roi,ppd,tags,why,risky:why.length>0}}
-function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?e.r.margin:C.bsort==='roi'?e.roi:e.ppd;
+  return{r,spd,qty,roi,ppd,yp,tags,why,risky:why.length>0}}
+function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?e.r.margin:C.bsort==='roi'?e.roi:e.yp;
   return BEST.list.filter(r=>r.margin>0).map(evalR).sort((a,b)=>(v(b)??-1e15)-(v(a)??-1e15))}
 async function loadBest(){const my=C.my.slice(),tag=mid()+'|'+JSON.stringify(my);
   if(!my.length){BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();return}
@@ -655,7 +658,7 @@ async function loadBest(){const my=C.my.slice(),tag=mid()+'|'+JSON.stringify(my)
   for(const e of ranked().filter(e=>!e.risky).slice(0,6)){if(!e.r.rid)continue;try{const f=fromPrices(await getJ(`${API}/prices/${mid()}/${e.r.rid}?range=24h`));if(f.m7)BEST.spike.set(e.r.rid,f.m7)}catch(x){if(x.status===429)break}}
   if(BEST.tag===tag){BEST.checked=true;renderBest()}}
 function renderCfg(){$('#bcl').innerHTML=(PROFS||PDEF).map(p=>{const m=C.my.find(x=>x.p===p);return`<div class="cfr"><label class="chk"><input type="checkbox" data-cp="${esc(p)}"${m?' checked':''}> ${esc(plabel(p))}</label><input class="sk" type="number" inputmode="numeric" min="1" max="450" value="${m?m.s:300}" data-cs="${esc(p)}" aria-label="${esc(plabel(p))} skill"></div>`}).join('')}
-function renderBest(){$$('#bso .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.b===C.bsort)));$('#brk').checked=C.brisk;
+function renderBest(){$$('#bso .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.b===C.bsort)));$('#brk').checked=C.brisk;if(document.activeElement!==$('#bcap'))$('#bcap').value=C.bcap;
   const n=C.my.length,show=bopen||!n;$('#bcf').textContent=n?`My professions (${n})`:'Set my professions';$('#bcf').setAttribute('aria-expanded',String(show));$('#bcfg').hidden=!show;if(show&&!$('#bcl').children.length)renderCfg();
   const sum=$('#bsum'),L=$('#bl'),note=$('#bnote');
   if(!n){sum.textContent='Pick your professions and skill levels to see the most profitable things you can make right now.';L.innerHTML='';note.textContent='';return}
@@ -665,11 +668,12 @@ function renderBest(){$$('#bso .chip').forEach(b=>b.setAttribute('aria-pressed',
   const all=ranked(),safe=all.filter(e=>!e.risky),list=(C.brisk?all:safe).slice(0,15);
   sum.innerHTML=list.length?`<b>Top ${list.length}</b> ${C.brisk?`(${safe.length} safe, ${all.length-safe.length} risky)`:`of ${safe.length} safe pick${safe.length===1?'':'s'}`} in ${esc(mlabel())} for ${esc(names)}`:`Nothing you can make clears the bar in ${esc(mlabel())} right now.${C.brisk?'':' Try including risky picks.'}`;
   L.innerHTML=list.map((e,i)=>rowHTML(e.r,e,i+1)).join('');
-  note.innerHTML=`${BEST.asOf?`Prices as of ${esc(clock(BEST.asOf))} (${esc(ago(BEST.asOf))}). `:''}Profit per day assumes you supply all of the item's daily sales, so your real share will be smaller. ${C.brisk?'':'Hidden: recipes with unpriced materials, margins under 5% or 50c, and items that sell less than once a day. '}${BEST.checked?'':'Checking top picks against their 7-day median…'}`}
+  note.innerHTML=`${BEST.asOf?`Prices as of ${esc(clock(BEST.asOf))} (${esc(ago(BEST.asOf))}). `:''}Your profit per day is margin × the smaller of your number and the market's daily sales. Market profit per day would mean making every sale on the auction house. ${C.brisk?'':'Hidden: recipes with unpriced materials, margins under 5% or 50c, and items that sell less than once a day. '}${BEST.checked?'':'Checking top picks against their 7-day median…'}`}
 $('#bcf').addEventListener('click',()=>{bopen=!bopen;if(bopen)renderCfg();renderBest()});
 $('#bsv').addEventListener('click',()=>{const my=[];$$('#bcl [data-cp]').forEach(c=>{if(!c.checked)return;const p=c.dataset.cp,s=parseInt($(`#bcl [data-cs="${CSS.escape(p)}"]`).value,10);my.push({p,s:Math.max(1,Math.min(450,s||300))})});
   C.my=my;persist();bopen=false;renderBest();loadBest()});
 $('#bso').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;C.bsort=b.dataset.b;persist();renderBest()});
+$('#bcap').addEventListener('change',()=>{const k=parseInt($('#bcap').value,10);if(k>=1&&k<=1000){C.bcap=k;persist();renderBest()}else $('#bcap').value=C.bcap});
 $('#brk').addEventListener('change',()=>{C.brisk=$('#brk').checked;persist();renderBest()});
 
 function watch(list){let n=0;for(const[id,name]of list){if(!id||item(id))continue;if(C.items.length>=100)break;C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'});n++}
