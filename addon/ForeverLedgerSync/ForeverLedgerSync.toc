@@ -1,9 +1,0 @@
-## Interface: 16001
-## Title: Forever Ledger Sync
-## Notes: Saves your characters' professions and skill levels so the Forever AH Ledger web app can import them.
-## Author: Forever AH Ledger
-## Version: 1.0.0
-## SavedVariables: ForeverLedgerSyncDB
-## X-Website: https://ncsu1n83.github.io/forever-ah-ledger/
-
-ForeverLedgerSync.lua

@@ -258,14 +258,6 @@ h2{font-size:24px}}
 .tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
 .tag.risk{color:var(--neg);border-color:#8a3a35}
 .all{margin:4px 0 8px}
-.imp{border:1px solid var(--line2);border-radius:8px;padding:12px;margin:8px 0 12px;background:var(--well)}
-.imp code{font-size:13px;overflow-wrap:anywhere;background:#161a33;padding:1px 4px;border-radius:4px}
-.filebtn{display:inline-flex;align-items:center;position:relative;overflow:hidden}
-.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;min-height:0}
-.chars{display:grid;gap:8px;margin-top:8px}
-.chr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;background:#10132b;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;color:var(--ink);cursor:pointer;min-height:44px}
-.chr[aria-pressed=true]{border-color:#ffd100;box-shadow:inset 0 0 0 1px #ffd100}
-.chr b{font-size:16px}.chr .small{grid-column:1/-1}
 @media(max-width:600px){#bl .rc summary{grid-template-columns:minmax(0,1fr)}#bl .mg{text-align:left;display:flex;gap:8px;align-items:baseline}#bl .mg strong{display:inline}.best{padding:12px 10px}}
 @media(max-width:600px){.rtab{font-size:13px}.mg strong{font-size:16px}}
 </style>
@@ -276,13 +268,7 @@ h2{font-size:24px}}
     <div class="best">
       <div class="hd"><h3 style="margin:0">Best crafts today</h3><button class="chip" id="bcf" aria-expanded="false">My professions</button></div>
       <div id="bcfg" hidden>
-        <div class="imp">
-          <p class="small"><b>Fill this in from the game.</b> Install the <a href="ForeverLedgerSync.zip" download>Forever Ledger Sync add-on</a>: unzip it into <code>World of Warcraft\_forever_\Interface\AddOns</code>, log in on your character and type <code>/reload</code>. Then import it here on that computer.</p>
-          <div class="row"><button class="btn" id="imd" hidden>Pick my WoW folder</button><label class="btn ghost filebtn" id="imfl">Choose the saved file<input type="file" id="imf" accept=".lua"></label></div>
-          <p class="small mute" id="imsg"></p>
-          <div id="imc"></div>
-        </div>
-        <p class="small mute">Or tick the professions you have and enter your skill in each. Only recipes you can already make are ranked.</p><div class="cfg" id="bcl"></div><button class="btn" id="bsv">Save</button></div>
+        <p class="small mute">Tick the professions you have and enter your skill in each. Only recipes you can already make are ranked.</p><div class="cfg" id="bcl"></div><button class="btn" id="bsv">Save</button></div>
       <div class="chips" id="bso" role="group" aria-label="Rank by"><button class="chip" data-b="ppd">Profit per day</button><button class="chip" data-b="margin">Best margin</button><button class="chip" data-b="roi">Best return %</button></div>
       <label class="chk"><input type="checkbox" id="brk"> Include risky picks</label>
       <p class="sum" id="bsum"></p>
@@ -685,61 +671,6 @@ $('#bsv').addEventListener('click',()=>{const my=[];$$('#bcl [data-cp]').forEach
   C.my=my;persist();bopen=false;renderBest();loadBest()});
 $('#bso').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;C.bsort=b.dataset.b;persist();renderBest()});
 $('#brk').addEventListener('change',()=>{C.brisk=$('#brk').checked;persist();renderBest()});
-
-/* ---------- Import professions from the game (Forever Ledger Sync add-on) ---------- */
-function luaParse(src){let i=0;const n=src.length,ID=/^[A-Za-z_]\w*/;
-  const ws=()=>{for(;;){while(i<n&&/\s/.test(src[i]))i++;if(src.startsWith('--',i)){if(src.startsWith('--[[',i)){const e=src.indexOf(']]',i);i=e<0?n:e+2}else{while(i<n&&src[i]!=='\n')i++}}else break}};
-  const str=()=>{const q=src[i++];let o='';while(i<n&&src[i]!==q){let c=src[i++];if(c==='\\'){const d=src[i++];if(d==='n')c='\n';else if(d==='t')c='\t';else if(/\d/.test(d)){let k=d;while(k.length<3&&/\d/.test(src[i]))k+=src[i++];c=String.fromCharCode(+k)}else c=d}o+=c}i++;return o};
-  const val=()=>{ws();const c=src[i];if(c==='{')return tbl();if(c==='"'||c==="'")return str();
-    const m=/^-?(?:0x[0-9a-f]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)/i.exec(src.slice(i,i+40));if(m){i+=m[0].length;return Number(m[0])}
-    if(src.startsWith('true',i)){i+=4;return true}if(src.startsWith('false',i)){i+=5;return false}if(src.startsWith('nil',i)){i+=3;return null}
-    throw new Error('unexpected text')};
-  const tbl=()=>{i++;const o=Object.create(null);let ai=1;for(;;){ws();if(i>=n)throw new Error('unfinished table');if(src[i]==='}'){i++;return o}let k;
-    if(src[i]==='['){i++;k=val();ws();if(src[i]!==']')throw new Error('expected ]');i++;ws();if(src[i]!=='=')throw new Error('expected =');i++}
-    else{const m=ID.exec(src.slice(i,i+80)),at=i;if(m){i+=m[0].length;ws();if(src[i]==='='&&src[i+1]!=='='){i++;k=m[0]}else i=at}}
-    const v=val();if(k===undefined)k=ai++;if(k!=='__proto__')o[k]=v;ws();if(src[i]===','||src[i]===';')i++}};
-  const out=Object.create(null);for(;;){ws();if(i>=n)break;const m=ID.exec(src.slice(i,i+80));if(!m)throw new Error('unexpected text');i+=m[0].length;ws();if(src[i]!=='=')throw new Error('expected =');i++;out[m[0]]=val()}
-  return out}
-const nk=v=>String(v||'').toLowerCase().replace(/[^a-z]/g,'');
-function charsFrom(text){const db=luaParse(text).ForeverLedgerSyncDB,ch=db&&db.chars;if(!ch||typeof ch!=='object')return[];
-  return Object.values(ch).filter(c=>c&&typeof c==='object'&&typeof c.name==='string').map(c=>({name:c.name.slice(0,40),realm:String(c.realm||'').slice(0,40),
-    faction:c.faction==='Horde'?'horde':c.faction==='Alliance'?'alliance':null,region:num(c.region),level:num(c.level),updated:num(c.updated),
-    profs:Object.values(c.professions||{}).filter(p=>p&&typeof p==='object'&&num(p.rank)!=null).map(p=>({slug:String(p.slug||''),name:String(p.name||p.slug||'').slice(0,40),rank:num(p.rank),max:num(p.max)}))}))
-    .sort((a,b)=>(b.updated||0)-(a.updated||0))}
-let IMP=[],impSel=-1;
-const REGN={1:'us',3:'eu'};
-function crafty(p){const list=PROFS||PDEF;return list.find(x=>nk(x)===nk(p.slug)||nk(x)===nk(p.name))||null}
-function renderImp(){const box=$('#imc');if(!IMP.length){box.innerHTML='';return}
-  box.innerHTML=`<div class="chars">${IMP.map((c,i)=>`<button class="chr" data-ci="${i}" aria-pressed="${i===impSel}"><span><b class="${c.faction==='horde'?'fh':c.faction==='alliance'?'fa':''}">${esc(c.name)}</b>${c.level?` <span class="mute small">level ${c.level}</span>`:''}</span><span class="mute small">${c.updated?esc(ago(c.updated*1000)):''}</span>
-    <span class="small">${c.profs.length?c.profs.map(p=>`${esc(p.name)} ${p.rank}${p.max?'/'+p.max:''}`).join(' · '):'No professions saved yet'}</span></button>`).join('')}</div>`+
-    (impSel>=0?(()=>{const c=IMP[impSel],use=c.profs.filter(crafty),skip=c.profs.filter(p=>!crafty(p)),rg=REGN[c.region],sw=(c.faction&&c.faction!==C.mk.f)||(rg&&rg!==C.mk.r);
-      return`<p class="small" style="margin:10px 0 6px">${use.length?`Will set: <b>${use.map(p=>`${esc(plabel(crafty(p)))} ${p.rank}`).join(', ')}</b>.`:'None of these are crafting professions with recipes.'}${skip.length?` <span class="mute">${esc(skip.map(p=>p.name).join(', '))} ${skip.length===1?'has':'have'} no recipes, so ${skip.length===1?'it is':'they are'} skipped.</span>`:''}</p>
-      ${sw?`<label class="chk"><input type="checkbox" id="imsw" checked> Also switch the market to ${esc([c.faction&&FS[c.faction],rg&&rg.toUpperCase()].filter(Boolean).join(' · '))}</label>`:''}
-      <div class="row"><button class="btn" id="imgo"${use.length?'':' disabled'}>Use ${esc(c.name)}'s professions</button></div>`})():'')}
-async function readImport(texts){const all=[];let bad=0;for(const t of texts){try{all.push(...charsFrom(t))}catch{bad++}}
-  const seen=new Set();IMP=all.filter(c=>{const k=c.name+'|'+c.realm;if(seen.has(k))return false;seen.add(k);return true});impSel=IMP.length===1?0:-1;
-  $('#imsg').textContent=IMP.length?`Found ${IMP.length} character${IMP.length===1?'':'s'}. ${IMP.length>1?'Pick one.':''}`:bad?'That file couldn\'t be read. Make sure it\'s ForeverLedgerSync.lua from your SavedVariables folder.':'No characters saved yet. Log in with the add-on enabled, type /reload, then import again.';
-  renderImp()}
-async function findSaved(root){const found=[];let seen=0;
-  const pri=n=>/^_forever_$/i.test(n)?0:/^(wtf|account|savedvariables)$/i.test(n)?0:/^_forever/i.test(n)||/beta/i.test(n)?1:2;
-  async function walk(h,depth,path){if(depth>6||seen>4000||found.length>=5)return;const kids=[];for await(const[nm,c]of h.entries()){kids.push([nm,c]);seen++}
-    for(const[nm,c]of kids)if(c.kind==='file'&&nm.toLowerCase()==='foreverledgersync.lua'&&/savedvariables$/i.test(path))found.push(c);
-    const last=path.split('/').pop()||'';
-    for(const[nm,c]of kids.filter(([nm,c])=>c.kind==='directory'&&(pri(nm)<2||/^account$/i.test(last))).sort((a,b)=>pri(a[0])-pri(b[0])))await walk(c,depth+1,path+'/'+nm)}
-  await walk(root,0,root.name);return found}
-if('showDirectoryPicker'in window){$('#imd').hidden=false;$('#imsg').textContent='Pick your World of Warcraft folder. The app only reads the add-on\'s saved file, on this device. Nothing is uploaded.'}
-else $('#imsg').textContent='This browser can\'t open folders, so choose the file instead: World of Warcraft\\_forever_\\WTF\\Account\\(your account)\\SavedVariables\\ForeverLedgerSync.lua. Nothing is uploaded.';
-$('#imd').addEventListener('click',async()=>{let dir;try{dir=await window.showDirectoryPicker({id:'wow-folder',mode:'read'})}catch(e){if(e&&e.name!=='AbortError')$('#imsg').textContent='The browser didn\'t allow reading that folder.';return}
-  $('#imsg').textContent='Looking for the add-on\'s saved file…';
-  try{const files=await findSaved(dir);if(!files.length){IMP=[];renderImp();$('#imsg').textContent='Couldn\'t find ForeverLedgerSync.lua there. Pick the World of Warcraft folder, and make sure the add-on is installed in _forever_, you\'ve logged in and typed /reload.';return}
-    await readImport(await Promise.all(files.map(async f=>(await f.getFile()).text())))}catch{$('#imsg').textContent='Couldn\'t read that folder. Try choosing the file instead.'}});
-$('#imf').addEventListener('change',async()=>{const f=$('#imf').files&&$('#imf').files[0];if(!f)return;if(f.size>2e6){$('#imsg').textContent='That file is too large to be the add-on\'s saved file.';return}
-  await readImport([await f.text()]);$('#imf').value=''});
-$('#imc').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(b){impSel=+b.dataset.ci;renderImp();return}
-  if(e.target.closest('#imgo')){const c=IMP[impSel];if(!c)return;const my=[];for(const p of c.profs){const slug=crafty(p);if(slug&&!my.some(x=>x.p===slug))my.push({p:slug,s:Math.max(1,Math.min(450,Math.round(p.rank)))})}
-    const sw=$('#imsw')&&$('#imsw').checked;C.my=my;persist();IMP=[];impSel=-1;renderImp();$('#imsg').textContent=`Imported ${c.name}'s professions.`;bopen=false;renderCfg();
-    if(sw){const rg=REGN[c.region];if(c.faction)C.mk.f=c.faction;if(rg)C.mk.r=rg;persist();P=new Map();PO=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();shown=60;openR.clear();loadCraft()}
-    renderBest();loadBest()}});
 
 function watch(list){let n=0;for(const[id,name]of list){if(!id||item(id))continue;if(C.items.length>=100)break;C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'});n++}
   if(n){persist();render();busy=false;refresh()}return n}
