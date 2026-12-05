@@ -178,7 +178,12 @@ h2{font-size:24px}}
 .chip[aria-pressed=true]{background:#ffd100;color:#1a1000;border-color:#ffd100}
 .key{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-left:8px}
 .key i{display:inline-block;width:14px;height:3px;border-radius:2px}
-.fig{position:relative;height:240px;margin:8px 0 6px}
+.fig{position:relative;height:240px;margin:8px 0 6px;touch-action:pan-y;cursor:crosshair;border-radius:6px}
+.fig:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.xtip{position:absolute;z-index:2;pointer-events:none;background:rgba(6,7,15,.95);border:1px solid #8c8c9e;border-radius:6px;padding:6px 10px;font-size:14px;line-height:1.45;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.xtip b{color:#ffd100;font-weight:600}
+.xtip i.k1,.xtip i.k2{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.xtip i.k1{background:var(--hdr)}.xtip i.k2{background:var(--silver)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{font:13px Figtree,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .fig .lab{fill:var(--ink);font-weight:700}
@@ -209,9 +214,9 @@ h2{font-size:24px}}
     <div class="figs" id="ifigs"></div>
     <div class="chips" id="rng">
       <button class="chip" data-r="24h">24 hours</button><button class="chip" data-r="7d">7 days</button>
-      <span class="key"><i style="background:var(--hdr)"></i>Cheapest</span><span class="key"><i style="background:var(--silver)"></i>Median</span>
+      <span class="key"><i style="background:var(--hdr)"></i>Cheapest</span><span class="key"><i style="background:var(--silver)"></i>Median</span><span class="key">Hover or drag the chart to read any hour</span>
     </div>
-    <div class="fig" id="chart"></div>
+    <div class="fig" id="chart" tabindex="0" aria-label="Price chart. Hover or drag across it, or use the left and right arrow keys, to read the price at any hour."></div>
     <div id="other"></div>
 
     <h3>Targets</h3>
@@ -526,7 +531,7 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
 async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetail();return}const m=mid(),tag=m+'|'+it.id+'|'+C.range;
   const d={tag,series:[],at:null,src:'',url:null,fail:false,other:undefined,ty:null};
   try{const j=await getJ(`${API}/prices/${m}/${it.id}?range=${C.range}`);const f=fromPrices(j);d.at=f.at;d.src=f.src;d.ty=f.ty;
-    d.series=(Array.isArray(j.series)?j.series:[]).map(p=>({t:Date.parse(p.t),min:num(p.min),med:num(p.median)})).filter(p=>p.t&&(p.min!=null||p.med!=null)).sort((a,b)=>a.t-b.t);
+    d.series=(Array.isArray(j.series)?j.series:[]).map(p=>({t:Date.parse(p.t),min:num(p.min),med:num(p.median),q:num(p.quantity)})).filter(p=>p.t&&(p.min!=null||p.med!=null)).sort((a,b)=>a.t-b.t);
     const u=j.attribution&&j.attribution.url;if(typeof u==='string'&&u.startsWith('https://ahledger.com/'))d.url=u;
     if(!P.get(String(it.id))&&(f.min!=null||f.med!=null))P.set(String(it.id),f)}catch{d.fail=true}
   if(tag===mid()+'|'+C.sel+'|'+C.range){detail=d;renderDetail()}}
@@ -563,7 +568,7 @@ function calc(){const it=item(C.sel);if(!it)return;const r=P.get(String(it.id)),
 const fig=$('#chart');
 function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const it=item(C.sel),d=detail&&it&&detail.tag===mid()+'|'+it.id+'|'+C.range?detail:null;
   const msg=t=>{fig.innerHTML=`<svg aria-hidden="true"><text x="${W/2}" y="${H/2}" text-anchor="middle">${t}</text></svg>`};
-  if(!d)return msg('Loading history…');if(d.fail)return msg('History unavailable right now');const s=d.series;if(s.length<2)return msg('Not enough scans for a chart yet');
+  XH=null;if(!d)return msg('Loading history…');if(d.fail)return msg('History unavailable right now');const s=d.series;if(s.length<2)return msg('Not enough scans for a chart yet');
   const now=Date.now(),t0=s[0].t,t1=Math.max(s[s.length-1].t,now-6e4);
   const vs=s.flatMap(p=>[p.min,p.med]).concat([it.buy,it.sell]).filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);const pad=(hi-lo)*.15||hi*.1||1;lo=Math.max(0,lo-pad);hi+=pad;
   const nar=W<520,L=nar?46:56,R=nar?48:58,T=12,B=26,x=t=>L+(t-t0)/((t1-t0)||1)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
@@ -574,7 +579,25 @@ function draw(){const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const it
   for(const[v,t,c]of[[it.buy,'Buy at','var(--pos)'],[it.sell,'Sell at','var(--neg)']])if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${L+6}" y="${y(v)-6}" style="fill:${c};font-weight:700">${t} ${short(v)}</text>`;
   const pm_=path('min'),pd=path('med'),lastP=[...s].reverse().find(p=>p.min!=null)||s[s.length-1],lv=lastP.min??lastP.med;
   fig.innerHTML=`<svg role="img" aria-label="Price history">${g}${pm_?`<path d="${pm_}V${H-B}H${x(t0).toFixed(1)}Z" fill="var(--hdr)" opacity=".12"/>`:''}<path d="${pd}" fill="none" stroke="var(--silver)" stroke-width="1.5"/><path d="${pm_}" fill="none" stroke="var(--hdr)" stroke-width="2.5"/>`+
-    `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--hdr)" stroke="#000" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text></svg>`}
+    `<circle cx="${x(lastP.t)}" cy="${y(lv)}" r="5" fill="var(--hdr)" stroke="#000" stroke-width="2"/><text class="lab" x="${x(t1)+6}" y="${y(lv)+4}">${short(lv)}</text>`+
+    `<g id="xh" style="display:none"><line y1="${T}" y2="${H-B}" stroke="#e8dcc2" stroke-width="1" stroke-dasharray="3 3"/><circle class="c2" r="4" fill="var(--silver)" stroke="#000" stroke-width="2"/><circle class="c1" r="5.5" fill="var(--hdr)" stroke="#000" stroke-width="2"/></g></svg><div class="xtip" hidden></div>`;
+  XH={s,x,y,L,R,T,B,W,H,t0,t1};if(xhT!=null)showX(xhT)}
+/* Chart crosshair: snaps to the nearest hourly scan */
+let XH=null,xhT=null;
+function showX(t){const c=XH;if(!c||t==null)return;let b=0,bd=Infinity;for(let i=0;i<c.s.length;i++){const k=Math.abs(c.s[i].t-t);if(k<bd){bd=k;b=i}}const p=c.s[b];xhT=p.t;
+  const g=fig.querySelector('#xh'),tip=fig.querySelector('.xtip');if(!g||!tip)return;const X=c.x(p.t).toFixed(1),ln=g.querySelector('line'),c1=g.querySelector('.c1'),c2=g.querySelector('.c2');
+  ln.setAttribute('x1',X);ln.setAttribute('x2',X);
+  for(const[el,v]of[[c1,p.min],[c2,p.med]]){el.style.display=v==null?'none':'';if(v!=null){el.setAttribute('cx',X);el.setAttribute('cy',c.y(v).toFixed(1))}}
+  g.style.display='';
+  tip.innerHTML=`<b>${esc(new Date(p.t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}</b><div><i class="k1"></i>Cheapest ${money(p.min)}</div><div><i class="k2"></i>Median ${money(p.med)}</div>${p.q!=null?`<div class="mute">${nfmt(p.q)} listed</div>`:''}`;
+  tip.hidden=false;const w=tip.offsetWidth;let lx=+X+12;if(lx+w>c.W-4)lx=+X-12-w;tip.style.left=Math.max(4,lx)+'px';tip.style.top=c.T+'px'}
+function hideX(){xhT=null;const g=fig.querySelector('#xh'),tip=fig.querySelector('.xtip');if(g)g.style.display='none';if(tip)tip.hidden=true}
+function xAt(e){if(!XH)return;const r=fig.getBoundingClientRect(),px=e.clientX-r.left;if(px<XH.L-12||px>XH.W-XH.R+12)return;showX(XH.t0+(px-XH.L)/((XH.W-XH.L-XH.R)||1)*(XH.t1-XH.t0))}
+fig.addEventListener('pointermove',xAt);fig.addEventListener('pointerdown',xAt);
+fig.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideX()});
+fig.addEventListener('keydown',e=>{if(!XH)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const s=XH.s;let i=xhT==null?s.length:s.findIndex(p=>p.t===xhT);
+    i=Math.max(0,Math.min(s.length-1,i+(e.key==='ArrowLeft'?-1:1)));showX(s[i].t)}else if(e.key==='Escape')hideX()});
+document.addEventListener('pointerdown',e=>{if(xhT!=null&&!e.target.closest('#chart'))hideX()});
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
 $$('.seg button').forEach(b=>b.addEventListener('click',()=>{if(C.mk[b.dataset.k]===b.dataset.v)return;C.mk[b.dataset.k]=b.dataset.v;persist();P=new Map();SIG=new Map();first=true;last=0;detail=null;busy=false;render();refresh();if(typeof loadCraft==='function'){shown=60;openR.clear();loadCraft();loadBest()}}));
