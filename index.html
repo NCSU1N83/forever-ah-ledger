@@ -107,6 +107,7 @@ th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .sugg li:last-child button{border-bottom:0}
 .sugg button[aria-selected=true],.sugg button:hover{background:rgba(255,209,0,.10)}
 .sugg .id{color:var(--mut);font-size:13px;font-weight:400;white-space:nowrap}
+.sugg .smsg{padding:12px;color:var(--mut);font-size:14px}
 .vw{margin:0}
 .vwrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px}
 #snote{margin:-4px 0 10px}
@@ -645,7 +646,20 @@ function loadItems(){if(ITEMDB)return Promise.resolve(ITEMDB);if(itemLoad)return
 function findItems(v){const q=v.trim().toLowerCase().replace(/\s+/g,' ');if(q.length<2||!ITEMDB)return[];const words=q.split(' '),out=[];
   for(const it of ITEMDB){if(!words.every(w=>it.lc.includes(w)))continue;out.push([it.lc===q?0:it.lc.startsWith(q)?1:it.lc.includes(q)?2:3,it])}
   out.sort((a,b)=>a[0]-b[0]||a[1].name.length-b[1].name.length||a[1].lc.localeCompare(b[1].lc));return out.slice(0,8).map(x=>x[1])}
-function renderSugg(){const u=$('#sugg'),open=sList.length>0;u.hidden=!open;$('#addn').setAttribute('aria-expanded',String(open));
+/* Forever items missing from the Classic list: ask AHledger which items are listed in this market,
+   then fetch names for the ones we don't know (100 per request). Names stay in memory for this visit. */
+let EXTRA=null,extraLoad=null;
+function loadExtra(){if(EXTRA)return Promise.resolve(EXTRA);if(extraLoad)return extraLoad;
+  extraLoad=(async()=>{await loadItems();const known=new Set(ITEMDB.map(x=>x.id)),m=mid(),tp=mode==='slash'?m.replace(/\./g,'/'):m;
+    const r=await fetch(`${API}/pricetable/${m}`);if(!r.ok)throw new Error('HTTP '+r.status);const txt=await r.text();
+    const ids=[...new Set([...txt.matchAll(/^\s*(\d+)\s*[:,;\t|]/gm)].map(x=>+x[1]))].filter(id=>id>0&&!known.has(id)).slice(0,1500),out=[];
+    for(let i=0;i<ids.length;i+=100){let j;try{j=await getJ(`${API}/tooltip/${tp}?items=${ids.slice(i,i+100).join(',')}`)}catch(e){if(e.status===429)break;continue}
+      let L=Array.isArray(j)?j:j&&(j.items||j.data||j.results);if(L&&!Array.isArray(L))L=Object.values(L);
+      for(const o of L||[]){if(!o||typeof o!=='object')continue;const id=num(o.id??o.itemId),nm=typeof o.name==='string'?o.name.slice(0,80):'';if(!id||!nm||known.has(id))continue;
+        known.add(id);const q=qual(o.quality)??1;meta(id,typeof o.icon==='string'?o.icon:null,q);out.push({id,name:nm,lc:nm.toLowerCase(),q})}}
+    ITEMDB.push(...out);EXTRA=out;return out})().catch(()=>{EXTRA=[];return EXTRA});return extraLoad}
+function renderSugg(msg){const u=$('#sugg'),open=sList.length>0||!!msg;u.hidden=!open;$('#addn').setAttribute('aria-expanded',String(sList.length>0));
+  if(!sList.length&&msg){u.innerHTML=`<li class="smsg">${esc(msg)}</li>`;return}
   u.innerHTML=sList.map((it,i)=>`<li><button type="button" role="option" data-sid="${it.id}" aria-selected="${i===sIdx}"><span class="q${it.q}">${esc(it.name)}</span><span class="id">${item(it.id)?'On your watchlist':'ID '+it.id}</span></button></li>`).join('')}
 function addItem(id,name,q){$('#aerr').textContent='';$('#addn').value='';sList=[];sIdx=-1;renderSugg();if(q!=null)meta(id,null,q);
   if(!item(id)){if(C.items.length>=100){$('#aerr').textContent='The watchlist holds up to 100 items.';return}C.items.push({id,name:name||BYID.get(id)||'Item '+id,buy:null,sell:null,kind:'c'})}
@@ -659,15 +673,18 @@ $('#pinb').addEventListener('click',()=>{if(C.sel)setPin(C.sel,!C.pins.includes(
 $('#back').addEventListener('click',()=>{const r=rowOf(C.sel);FL={id:C.sel,t:Date.now()};render();const r2=rowOf(C.sel)||r;(r2||$('#wlh')).scrollIntoView({behavior:'smooth',block:'center'})});
 $('#addn').addEventListener('focus',()=>{loadItems()});
 $('#addn').addEventListener('input',async()=>{const v=$('#addn').value;$('#aerr').textContent='';
-  if(/^\s*\d+\s*$|items\/\d+/.test(v)){sList=[];renderSugg();return}await loadItems();if($('#addn').value!==v)return;sList=findItems(v);sIdx=sList.length?0:-1;renderSugg()});
+  if(/^\s*\d+\s*$|items\/\d+/.test(v)){sList=[];renderSugg();return}await loadItems();if($('#addn').value!==v)return;sList=findItems(v);sIdx=sList.length?0:-1;
+  if(sList.length||v.trim().length<3||EXTRA){renderSugg(!sList.length&&v.trim().length>=3?'No item by that name. You can also paste its AHledger link or item ID.':'');if(!EXTRA)loadExtra();return}
+  renderSugg('Searching Forever\'s newer items on AHledger…');await loadExtra();if($('#addn').value!==v)return;sList=findItems(v);sIdx=sList.length?0:-1;
+  renderSugg(sList.length?'':'No item by that name on AHledger either. Check the spelling, or paste its AHledger link or item ID.')});
 $('#addn').addEventListener('keydown',e=>{if(!sList.length)return;
   if(e.key==='ArrowDown'){e.preventDefault();sIdx=(sIdx+1)%sList.length;renderSugg()}else if(e.key==='ArrowUp'){e.preventDefault();sIdx=(sIdx-1+sList.length)%sList.length;renderSugg()}else if(e.key==='Escape'){sList=[];renderSugg()}});
 $('#sugg').addEventListener('click',e=>{const b=e.target.closest('[data-sid]');if(!b)return;const it=sList.find(x=>x.id===+b.dataset.sid);if(it)addItem(it.id,it.name,it.q)});
-document.addEventListener('click',e=>{if(sList.length&&!e.target.closest('#addf,#sugg')){sList=[];renderSugg()}});
+document.addEventListener('click',e=>{if(!$('#sugg').hidden&&!e.target.closest('#addf,#sugg')){sList=[];renderSugg()}});
 $('#addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('#addn').value.trim();if(!v)return;
   const u=v.match(/items\/(\d+)/)||v.match(/^(\d+)$/);
   if(u){const id=+u[1];await loadItems();const k=ITEMDB.find(x=>x.id===id);return addItem(id,k?k.name:BYID.get(id)||(v.match(/items\/\d+-([a-z0-9-]+)/)?.[1]||'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),k?k.q:null)}
-  await loadItems();const pick=(sIdx>=0&&sList[sIdx])||findItems(v)[0];
+  await loadItems();let pick=(sIdx>=0&&sList[sIdx])||findItems(v)[0];if(!pick&&!EXTRA){$('#aerr').textContent='Searching Forever\'s newer items on AHledger…';await loadExtra();pick=findItems(v)[0];$('#aerr').textContent=''}
   if(!pick){$('#aerr').textContent='No tradeable item by that name. Check the spelling, or paste its AHledger item link or ID.';return}addItem(pick.id,pick.name,pick.q)});
 for(const[id,f]of[['#tb','buy'],['#ts','sell']])$(id).addEventListener('change',()=>{const raw=$(id).value.trim(),v=raw?pm(raw,'g'):null;
   if(raw&&!(v>0)){$('#terr').textContent='Can\'t read that target. Try 1g 20s 5c, 45s or 1.5g.';return}$('#terr').textContent='';const it=item(C.sel);if(it){it[f]=v;persist();render()}});

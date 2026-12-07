@@ -16,7 +16,7 @@ Live WoW Forever auction house tracker. Pulls prices from AHledger every minute,
 - **Markets:** US and EU; Normal, PvP, RP and RP-PvP; Alliance and Horde
 - **Horde vs Alliance:** switch the watchlist to compare both factions side by side (cheapest, units listed, and which side is cheaper). Each item also shows where it's listed. Blackwater, the neutral house, isn't tracked by AHledger, so the app links to the item's wow.gg page instead.
 - **Looks like the game:** item icons, names coloured by quality, and a tooltip-style dark theme
-- **Add any item** by typing its name (suggestions come from a bundled list of about 13,850 tradeable items), or by pasting an AHledger item link or item ID
+- **Add any item** by typing its name. Suggestions come from a bundled list of about 13,850 tradeable Classic items; items new in Forever (like the Waylaid Crates) are looked up on AHledger the first time a search needs them. You can also paste an AHledger item link or item ID
 - **Item tooltips:** tap any item's icon for its in-game tooltip (binding, slot, stats, effects, required level, vendor sell price) and a link to the item on Wowhead's Forever database. Tooltips use Classic data, so items Forever changed may differ.
 - **Pins:** items you add or search for are pinned to the top of the watchlist, whatever the sort, until you tap **Pinned ×**. Pin or unpin any item from its item view. Pins are remembered.
 - **Edit list:** new users start with 14 common materials. Tap **Edit list** to remove any item (or **Remove all**), and **Restore starter items** at the bottom brings them back.
