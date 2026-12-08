@@ -71,7 +71,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     </div>
     <div class="bar">
       <p class="st" id="st" role="status">Fetching live prices from AHledger…</p>
-      <span class="btns"><button class="tb" id="rf">Refresh</button> <button class="tb" id="al" aria-pressed="false">Alerts off</button></span>
+      <span class="btns"><button class="tb" id="rf">Refresh</button> <button class="tb" id="al" aria-pressed="false">Alerts off</button> <button class="tb" id="shb" aria-haspopup="dialog">Screenshot</button></span>
     </div>
   </div>
 </header>
@@ -363,6 +363,25 @@ h2{font-size:24px}}
 </section>
 
 <div class="tip" id="tip" role="dialog" aria-label="Item details" hidden></div>
+<div class="shot" id="shot" role="dialog" aria-modal="true" aria-labelledby="shth" data-html2canvas-ignore hidden>
+  <div class="sp" tabindex="-1">
+    <h3 id="shth">Screenshot</h3>
+    <p class="small" id="shm" role="status"></p>
+    <div class="pv" id="shpv" hidden></div>
+    <div class="acts"><button class="btn" id="shs" hidden>Save or share</button><button class="btn" id="shd" hidden>Download</button><button class="btn ghost" id="shc" hidden>Copy image</button><button class="btn ghost" id="shk">Close</button></div>
+  </div>
+</div>
+<style>
+.shot{position:fixed;inset:0;z-index:60;background:rgba(3,3,8,.88);display:flex;justify-content:center;align-items:center;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.shot .sp{width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,#131735,#0a0c1c);border:1px solid #8c8c9e;border-radius:8px;padding:14px;box-shadow:inset 0 0 0 1px #04050c,inset 0 0 0 2px #2a2e4a,0 14px 40px rgba(0,0,0,.75);outline:0}
+.shot h3{margin:0;font-family:Marcellus,Georgia,serif;font-weight:400;font-size:22px;color:var(--hdr)}
+.shot #shm{margin:0;color:#e8dcc2}
+.shot .pv{flex:1 1 auto;min-height:120px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line2);border-radius:6px;background:var(--bg)}
+.shot .pv img{display:block;width:100%;height:auto}
+.shot .pv img+img{border-top:3px dashed var(--line2)}
+.shot .acts{display:flex;flex-wrap:wrap;gap:8px}
+.shot .acts .btn{flex:1 1 auto}
+</style>
 <style>
 .icw{display:inline-flex;flex:none;padding:10px;margin:-10px;border-radius:8px;cursor:help}
 .icw:focus-visible{outline:2px solid var(--acc);outline-offset:-6px}
@@ -890,6 +909,69 @@ $('#crafting').addEventListener('click',e=>{const w=e.target.closest('[data-w],[
   w.textContent=n?`Added ${n} to watchlist`:'Already on your watchlist';w.disabled=true});
 setInterval(()=>{if(C.prof&&CR.data&&document.visibilityState==='visible'&&Date.now()-CR.at>9e5)loadCraft(true);if(CR.err&&C.prof&&Date.now()-CR.at>6e4)loadCraft(true);
   if(C.my.length&&document.visibilityState==='visible'&&(Date.now()-BEST.at>9e5||(BEST.err&&Date.now()-BEST.at>6e4)))loadBest()},3e4);
+
+/* Full-page screenshot: draws the whole page, top to bottom, into PNGs with html2canvas (bundled, loaded on first use).
+   iPhone's own Full Page option only exists in Safari tabs and saves a PDF; this works from the Home Screen app too and saves to Photos. */
+const SHOT={files:[],urls:[],tok:0,busy:false,ret:null};
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let h2cLoad=null;
+function loadH2C(){if(window.html2canvas)return Promise.resolve();if(h2cLoad)return h2cLoad;
+  h2cLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='html2canvas.min.js';s.onload=ok;s.onerror=()=>{h2cLoad=null;s.remove();no(new Error('load'))};document.head.appendChild(s)});return h2cLoad}
+// Fixes for the copy that gets drawn: html2canvas can't do gradient-filled text or tabular digits (they'd leave gaps like "11 %"),
+// and the desktop watchlist scrolls inside itself, so show all of it.
+const SHOT_CSS=`.top h1{background:none!important;color:#ffd100!important;-webkit-text-fill-color:#ffd100!important;filter:none!important;text-shadow:0 2px 0 #000}
+.tip,.shot{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;font-variant-numeric:normal!important}
+@media(min-width:1100px){.wlc{position:static!important}.wlc .scroll{max-height:none!important;overflow:visible!important}.wlc thead th{position:static!important}}`;
+// The chart is an SVG coloured by the page's CSS; it's drawn as a standalone image, so copy its computed colours onto it.
+const SVGP=['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','font-family','font-size','font-weight','text-anchor','dominant-baseline','paint-order','visibility','display'];
+// Text boxes and menus are swapped for look-alike boxes, because html2canvas draws their text at the top edge and placeholders at full brightness.
+const FLDP=['margin-top','margin-right','margin-bottom','margin-left','padding-left','padding-right','border-top','border-right','border-bottom','border-left','border-radius','background-color','background-image','color','font-family','font-size','font-weight','font-style','letter-spacing','text-align','flex-grow','flex-shrink','flex-basis','align-self','justify-self','grid-column','grid-row','vertical-align'];
+function prepClone(doc){const st=doc.createElement('style');st.textContent=SHOT_CSS;doc.head.appendChild(st);const w=doc.defaultView;
+  doc.querySelectorAll('svg').forEach(svg=>[svg,...svg.querySelectorAll('*')].forEach(el=>{const cs=w.getComputedStyle(el);el.setAttribute('style',SVGP.map(p=>p+':'+cs.getPropertyValue(p)).join(';'))}));
+  const flds=[...doc.querySelectorAll('input,select,textarea')].filter(el=>!/^(checkbox|radio|hidden|file|range|color|button|submit|reset|image)$/i.test(el.type||'')).map(el=>{const cs=w.getComputedStyle(el);return cs.display==='none'?null:[el,cs,el.getBoundingClientRect()]}).filter(Boolean);
+  flds.forEach(([el,cs,r])=>{const ta=el.tagName==='TEXTAREA',sel=el.tagName==='SELECT',d=doc.createElement('div');
+    let txt=sel?(el.options[el.selectedIndex]||{}).text||'':el.value,ph=false;if(!sel&&!txt){txt=el.placeholder||'';ph=true}
+    d.setAttribute('style',FLDP.map(p=>p+':'+cs.getPropertyValue(p)).join(';')+`;box-sizing:border-box;width:${r.width}px;height:${r.height}px;display:${cs.display.startsWith('inline')?'inline-flex':'flex'};align-items:${ta?'flex-start':'center'};gap:8px;overflow:hidden;line-height:1.3;white-space:${ta?'pre-wrap':'nowrap'};padding-top:${ta?cs.getPropertyValue('padding-top'):'0'};padding-bottom:0`);
+    const s=doc.createElement('span');s.textContent=txt;s.style.cssText='flex:1 1 auto;overflow:hidden'+(ph?';color:rgba(179,171,156,.6)':'');d.appendChild(s);
+    if(sel){const a=doc.createElement('span');a.textContent='▾';a.style.cssText='flex:none;color:#b3ab9c';d.appendChild(a)}
+    el.replaceWith(d)})}
+function docH(doc){const d=doc.documentElement,b=doc.body;return Math.max(d.scrollHeight,b.scrollHeight,d.offsetHeight,b.offsetHeight,d.clientHeight,b.clientHeight)}
+function shotName(k,n){const d=new Date(),p=x=>String(x).padStart(2,'0');return `forever-ah-ledger-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${n>1?'-part'+k:''}.png`}
+function clearShot(){SHOT.urls.forEach(u=>URL.revokeObjectURL(u));SHOT.urls=[];SHOT.files=[];$('#shpv').innerHTML='';$('#shpv').hidden=true;['#shs','#shd','#shc'].forEach(s=>$(s).hidden=true)}
+function closeShot(){SHOT.tok++;SHOT.busy=false;$('#shot').hidden=true;clearShot();$('#shb').disabled=false;if(SHOT.ret&&SHOT.ret.focus)SHOT.ret.focus({preventScroll:true});SHOT.ret=null}
+const AREA=15e6,SIDE=16000; // iPhone canvases top out around 16.7 million pixels
+async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=true;SHOT.ret=document.activeElement;closeTip();clearShot();
+  const msg=$('#shm');msg.textContent='Taking a screenshot of the whole page…';$('#shot').hidden=false;$('#shb').disabled=true;$('#shot .sp').focus({preventScroll:true});
+  try{await loadH2C();if(document.fonts&&document.fonts.ready)await document.fonts.ready;if(tok!==SHOT.tok)return;
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
+    const W=document.documentElement.clientWidth,dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1)),wl=document.querySelector('.wlc .scroll');
+    const H0=docH(document)+(wl?Math.max(0,wl.scrollHeight-wl.clientHeight):0),fit=Math.min(Math.sqrt(AREA/(W*H0)),SIDE/H0);
+    // One picture when the page fits at a sharp scale; otherwise split it into several sharp pictures.
+    const single=fit>=Math.min(dpr,1.5),s=single?Math.min(dpr,fit):dpr,seg=single?0:Math.floor(Math.min(AREA/(W*s*s),SIDE/s));
+    let H=H0,y=0,k=0;const blobs=[];
+    do{k++;if(!single)msg.textContent=`Taking a screenshot of the whole page… part ${k} of ${Math.max(k,Math.ceil(H/seg))}`;
+      await new Promise(r=>setTimeout(r,20));if(tok!==SHOT.tok)return;
+      const o={backgroundColor:'#0b0908',scale:s,useCORS:true,logging:false,imageTimeout:8000,scrollX:0,scrollY:0,x:0,y,width:W};
+      o.onclone=doc=>{prepClone(doc);H=docH(doc);if(single){const f=Math.min(Math.sqrt(AREA/(W*H)),SIDE/H);if(f<o.scale)o.scale=f;o.height=H}else o.height=Math.max(1,Math.min(seg,H-y))};
+      const c=await window.html2canvas(document.body,o);if(tok!==SHOT.tok)return;
+      blobs.push(await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('blob')),'image/png')));c.width=c.height=0;
+      if(tok!==SHOT.tok)return;y+=seg}while(!single&&y<H);
+    const n=blobs.length;SHOT.files=blobs.map((b,i)=>new File([b],shotName(i+1,n),{type:'image/png'}));SHOT.urls=blobs.map(b=>URL.createObjectURL(b));
+    $('#shpv').innerHTML=SHOT.urls.map((u,i)=>`<img src="${u}" alt="Screenshot of the whole page${n>1?`, part ${i+1} of ${n}`:''}">`).join('');$('#shpv').hidden=false;
+    const touch=matchMedia('(pointer:coarse)').matches;let share=false;try{share=!!(navigator.canShare&&navigator.canShare({files:SHOT.files}))}catch(e){}
+    $('#shs').hidden=!(share&&(IOS||touch));$('#shd').hidden=IOS&&share;$('#shc').hidden=!(n===1&&!touch&&navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem);
+    $('#shc').textContent='Copy image';
+    const lead=n>1?`The page is long, so it's in ${n} pictures. `:'';
+    msg.textContent=lead+(IOS?(share?`Tap Save or share, then Save ${n>1?n+' Images':'Image'} to put ${n>1?'them':'it'} in Photos. You can also press and hold a picture.`:'Press and hold the picture, then Save to Photos.'):!$('#shs').hidden?'Save or share sends it to another app; Download saves it as a PNG.':'Download saves it as a PNG.');
+  }catch(e){if(tok!==SHOT.tok)return;msg.textContent=e&&e.message==='load'?"Couldn't load the screenshot tool. Check your connection and try again.":"Couldn't take the screenshot. Try again, or use your phone's own screenshot."}
+  finally{if(tok===SHOT.tok){SHOT.busy=false;$('#shb').disabled=false}}}
+$('#shb').addEventListener('click',takeShot);
+$('#shk').addEventListener('click',closeShot);
+$('#shot').addEventListener('click',e=>{if(e.target.id==='shot'&&!SHOT.busy)closeShot()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#shot').hidden)closeShot()});
+$('#shs').addEventListener('click',async()=>{try{await navigator.share({files:SHOT.files})}catch(e){if(e&&e.name!=='AbortError')$('#shm').textContent="Sharing didn't work here. Press and hold the picture to save it instead."}});
+$('#shd').addEventListener('click',()=>SHOT.files.forEach((f,i)=>{const a=document.createElement('a');a.href=SHOT.urls[i];a.download=f.name;document.body.appendChild(a);a.click();a.remove()}));
+$('#shc').addEventListener('click',async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':SHOT.files[0]})]);$('#shc').textContent='Copied'}catch(e){$('#shc').textContent="Couldn't copy"}});
 
 render();
 refresh();
