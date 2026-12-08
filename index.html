@@ -376,6 +376,8 @@ h2{font-size:24px}}
 .shot .sp{width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,#131735,#0a0c1c);border:1px solid #8c8c9e;border-radius:8px;padding:14px;box-shadow:inset 0 0 0 1px #04050c,inset 0 0 0 2px #2a2e4a,0 14px 40px rgba(0,0,0,.75);outline:0}
 .shot h3{margin:0;font-family:Marcellus,Georgia,serif;font-weight:400;font-size:22px;color:var(--hdr)}
 .shot #shm{margin:0;color:#e8dcc2}
+.shot.busy #shm::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #5a4320;border-top-color:var(--hdr);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .shot .pv{flex:1 1 auto;min-height:120px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line2);border-radius:6px;background:var(--bg)}
 .shot .pv img{display:block;width:100%;height:auto}
 .shot .pv img+img{border-top:3px dashed var(--line2)}
@@ -938,23 +940,35 @@ function prepClone(doc){const st=doc.createElement('style');st.textContent=SHOT_
 function docH(doc){const d=doc.documentElement,b=doc.body;return Math.max(d.scrollHeight,b.scrollHeight,d.offsetHeight,b.offsetHeight,d.clientHeight,b.clientHeight)}
 function shotName(k,n){const d=new Date(),p=x=>String(x).padStart(2,'0');return `forever-ah-ledger-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${n>1?'-part'+k:''}.png`}
 function clearShot(){SHOT.urls.forEach(u=>URL.revokeObjectURL(u));SHOT.urls=[];SHOT.files=[];$('#shpv').innerHTML='';$('#shpv').hidden=true;['#shs','#shd','#shc'].forEach(s=>$(s).hidden=true)}
-function closeShot(){SHOT.tok++;SHOT.busy=false;$('#shot').hidden=true;clearShot();$('#shb').disabled=false;if(SHOT.ret&&SHOT.ret.focus)SHOT.ret.focus({preventScroll:true});SHOT.ret=null}
+function closeShot(){SHOT.tok++;SHOT.busy=false;$('#shot').hidden=true;$('#shot').classList.remove('busy');clearShot();$('#shb').disabled=false;if(SHOT.ret&&SHOT.ret.focus)SHOT.ret.focus({preventScroll:true});SHOT.ret=null}
 const AREA=15e6,SIDE=16000; // iPhone canvases top out around 16.7 million pixels
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// Give up on a step that hangs instead of spinning forever, and say which step it was.
+const within=(p,ms,stage)=>Promise.race([p,sleep(ms).then(()=>{throw Object.assign(new Error('timeout'),{stage})})]);
 async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=true;SHOT.ret=document.activeElement;closeTip();clearShot();
-  const msg=$('#shm');msg.textContent='Taking a screenshot of the whole page…';$('#shot').hidden=false;$('#shb').disabled=true;$('#shot .sp').focus({preventScroll:true});
-  try{await loadH2C();if(document.fonts&&document.fonts.ready)await document.fonts.ready;if(tok!==SHOT.tok)return;
-    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
+  const msg=$('#shm'),box=$('#shot'),say=t=>{msg.textContent=t};let stage='loading the screenshot tool',t0=Date.now();
+  say('Taking a screenshot of the whole page…');box.hidden=false;box.classList.add('busy');$('#shb').disabled=true;$('#shot .sp').focus({preventScroll:true});
+  let pend=[];const slow=setInterval(()=>{if(tok===SHOT.tok&&SHOT.busy&&Date.now()-t0>9000&&!/Still working/.test(msg.textContent))say(msg.textContent+' Still working, long pages take a little longer.')},1000);
+  try{await within(loadH2C(),20000,stage);if(tok!==SHOT.tok)return;
+    stage='loading fonts';if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,sleep(4000)]);
+    // Item icons load lazily. Safari never loads lazy images in the hidden copy html2canvas draws from, and html2canvas
+    // waits for every image, so it hung there. Load them all now; the copy then picks them up from the cache.
+    stage='loading item icons';const imgs=[...document.images];imgs.forEach(im=>{if(im.loading==='lazy')im.loading='eager'});
+    await Promise.race([Promise.all(imgs.map(im=>im.complete?0:new Promise(r=>{im.addEventListener('load',r,{once:true});im.addEventListener('error',r,{once:true})}))),sleep(6000)]);
+    // Any icon still loading is left out of the picture rather than holding it up.
+    pend=imgs.filter(im=>!im.complete&&im.getAttribute('src'));pend.forEach(im=>{im.dataset.shotSrc=im.getAttribute('src');im.removeAttribute('src')});
+    if(tok!==SHOT.tok)return;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
     const W=document.documentElement.clientWidth,dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1)),wl=document.querySelector('.wlc .scroll');
     const H0=docH(document)+(wl?Math.max(0,wl.scrollHeight-wl.clientHeight):0),fit=Math.min(Math.sqrt(AREA/(W*H0)),SIDE/H0);
     // One picture when the page fits at a sharp scale; otherwise split it into several sharp pictures.
     const single=fit>=Math.min(dpr,1.5),s=single?Math.min(dpr,fit):dpr,seg=single?0:Math.floor(Math.min(AREA/(W*s*s),SIDE/s));
     let H=H0,y=0,k=0;const blobs=[];
-    do{k++;if(!single)msg.textContent=`Taking a screenshot of the whole page… part ${k} of ${Math.max(k,Math.ceil(H/seg))}`;
-      await new Promise(r=>setTimeout(r,20));if(tok!==SHOT.tok)return;
+    do{k++;if(!single){say(`Taking a screenshot of the whole page… part ${k} of ${Math.max(k,Math.ceil(H/seg))}`);t0=Date.now()}
+      await sleep(20);if(tok!==SHOT.tok)return;
       const o={backgroundColor:'#0b0908',scale:s,useCORS:true,logging:false,imageTimeout:8000,scrollX:0,scrollY:0,x:0,y,width:W};
-      o.onclone=doc=>{prepClone(doc);H=docH(doc);if(single){const f=Math.min(Math.sqrt(AREA/(W*H)),SIDE/H);if(f<o.scale)o.scale=f;o.height=H}else o.height=Math.max(1,Math.min(seg,H-y))};
-      const c=await window.html2canvas(document.body,o);if(tok!==SHOT.tok)return;
-      blobs.push(await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('blob')),'image/png')));c.width=c.height=0;
+      o.onclone=doc=>{stage='drawing the page';prepClone(doc);H=docH(doc);if(single){const f=Math.min(Math.sqrt(AREA/(W*H)),SIDE/H);if(f<o.scale)o.scale=f;o.height=H}else o.height=Math.max(1,Math.min(seg,H-y))};
+      stage='copying the page';const c=await within(window.html2canvas(document.body,o),45000,stage);if(tok!==SHOT.tok)return;
+      stage='saving the picture';blobs.push(await within(new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('empty picture')),'image/png')),20000,stage));c.width=c.height=0;
       if(tok!==SHOT.tok)return;y+=seg}while(!single&&y<H);
     const n=blobs.length;SHOT.files=blobs.map((b,i)=>new File([b],shotName(i+1,n),{type:'image/png'}));SHOT.urls=blobs.map(b=>URL.createObjectURL(b));
     $('#shpv').innerHTML=SHOT.urls.map((u,i)=>`<img src="${u}" alt="Screenshot of the whole page${n>1?`, part ${i+1} of ${n}`:''}">`).join('');$('#shpv').hidden=false;
@@ -962,9 +976,12 @@ async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=tru
     $('#shs').hidden=!(share&&(IOS||touch));$('#shd').hidden=IOS&&share;$('#shc').hidden=!(n===1&&!touch&&navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem);
     $('#shc').textContent='Copy image';
     const lead=n>1?`The page is long, so it's in ${n} pictures. `:'';
-    msg.textContent=lead+(IOS?(share?`Tap Save or share, then Save ${n>1?n+' Images':'Image'} to put ${n>1?'them':'it'} in Photos. You can also press and hold a picture.`:'Press and hold the picture, then Save to Photos.'):!$('#shs').hidden?'Save or share sends it to another app; Download saves it as a PNG.':'Download saves it as a PNG.');
-  }catch(e){if(tok!==SHOT.tok)return;msg.textContent=e&&e.message==='load'?"Couldn't load the screenshot tool. Check your connection and try again.":"Couldn't take the screenshot. Try again, or use your phone's own screenshot."}
-  finally{if(tok===SHOT.tok){SHOT.busy=false;$('#shb').disabled=false}}}
+    say(lead+(IOS?(share?`Tap Save or share, then Save ${n>1?n+' Images':'Image'} to put ${n>1?'them':'it'} in Photos. You can also press and hold a picture.`:'Press and hold the picture, then Save to Photos.'):!$('#shs').hidden?'Save or share sends it to another app; Download saves it as a PNG.':'Download saves it as a PNG.'));
+  }catch(e){if(tok!==SHOT.tok)return;const st=e&&e.stage||stage;
+    say(e&&e.message==='load'?"Couldn't load the screenshot tool. Check your connection and try again."
+      :e&&e.message==='timeout'?`The screenshot got stuck while ${st}. Close this and try again.`
+      :`Couldn't take the screenshot (${st}: ${String(e&&e.message||e).slice(0,80)}). Close this and try again.`)}
+  finally{clearInterval(slow);pend.forEach(im=>{if(im.dataset.shotSrc!=null){im.setAttribute('src',im.dataset.shotSrc);delete im.dataset.shotSrc}});if(tok===SHOT.tok){SHOT.busy=false;box.classList.remove('busy');$('#shb').disabled=false}}}
 $('#shb').addEventListener('click',takeShot);
 $('#shk').addEventListener('click',closeShot);
 $('#shot').addEventListener('click',e=>{if(e.target.id==='shot'&&!SHOT.busy)closeShot()});
