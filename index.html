@@ -344,7 +344,7 @@ h2{font-size:24px}}
         <li>Prices are never saved. Only your watchlist, targets and settings are kept, in this browser.</li>
         <li>Alerts fire while the page is open. On iPhone, add it to your Home Screen first (Share, then Add to Home Screen).</li>
       </ul>
-      <p class="small mute">Prices from <a href="https://ahledger.com" rel="nofollow" target="_blank">AHledger</a>. Not affiliated with AHledger or Blizzard. Item icons and names © Blizzard Entertainment.</p>
+      <p class="small mute"><a href="https://ahledger.com" rel="nofollow" target="_blank">Prices from AHledger</a>. Not affiliated with AHledger or Blizzard. Item icons and names © Blizzard Entertainment.</p>
     </div>
     <div class="card">
       <h2>Move your watchlist</h2>
@@ -943,6 +943,10 @@ function clearShot(){SHOT.urls.forEach(u=>URL.revokeObjectURL(u));SHOT.urls=[];S
 function closeShot(){SHOT.tok++;SHOT.busy=false;$('#shot').hidden=true;$('#shot').classList.remove('busy');clearShot();$('#shb').disabled=false;if(SHOT.ret&&SHOT.ret.focus)SHOT.ret.focus({preventScroll:true});SHOT.ret=null}
 const AREA=15e6,SIDE=16000; // iPhone canvases top out around 16.7 million pixels
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// AHledger's terms: where its link can't be clicked, as in a picture, the credit must spell out the address. Every part gets a strip.
+function credit(c,sc){const band=Math.round(30*sc),out=document.createElement('canvas');out.width=c.width;out.height=c.height+band;const x=out.getContext('2d');
+  x.drawImage(c,0,0);c.width=c.height=0;x.fillStyle='#0b0908';x.fillRect(0,out.height-band,out.width,band);x.fillStyle='#3a2a14';x.fillRect(0,out.height-band,out.width,Math.max(1,Math.round(sc)));
+  x.fillStyle='#e8dcc2';x.font=`${Math.round(13*sc)}px Figtree, system-ui, sans-serif`;x.textBaseline='middle';x.fillText('Prices from AHledger (ahledger.com)',Math.round(12*sc),out.height-band/2);return out}
 // Give up on a step that hangs instead of spinning forever, and say which step it was.
 const within=(p,ms,stage)=>Promise.race([p,sleep(ms).then(()=>{throw Object.assign(new Error('timeout'),{stage})})]);
 async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=true;SHOT.ret=document.activeElement;closeTip();clearShot();
@@ -968,7 +972,8 @@ async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=tru
       const o={backgroundColor:'#0b0908',scale:s,useCORS:true,logging:false,imageTimeout:8000,scrollX:0,scrollY:0,x:0,y,width:W};
       o.onclone=doc=>{stage='drawing the page';prepClone(doc);H=docH(doc);if(single){const f=Math.min(Math.sqrt(AREA/(W*H)),SIDE/H);if(f<o.scale)o.scale=f;o.height=H}else o.height=Math.max(1,Math.min(seg,H-y))};
       stage='copying the page';const c=await within(window.html2canvas(document.body,o),45000,stage);if(tok!==SHOT.tok)return;
-      stage='saving the picture';blobs.push(await within(new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('empty picture')),'image/png')),20000,stage));c.width=c.height=0;
+      stage='saving the picture';const out=credit(c,o.scale);
+      blobs.push(await within(new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(new Error('empty picture')),'image/png')),20000,stage));out.width=out.height=0;
       if(tok!==SHOT.tok)return;y+=seg}while(!single&&y<H);
     const n=blobs.length;SHOT.files=blobs.map((b,i)=>new File([b],shotName(i+1,n),{type:'image/png'}));SHOT.urls=blobs.map(b=>URL.createObjectURL(b));
     $('#shpv').innerHTML=SHOT.urls.map((u,i)=>`<img src="${u}" alt="Screenshot of the whole page${n>1?`, part ${i+1} of ${n}`:''}">`).join('');$('#shpv').hidden=false;
