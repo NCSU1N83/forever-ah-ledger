@@ -115,7 +115,21 @@ th[aria-sort=descending] .sh::after{content:" \25BC";font-size:10px}
 .rmv{flex:none;min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #8a3a35;background:rgba(255,90,79,.12);color:var(--neg);font-weight:700;font-size:13px;cursor:pointer}
 .sub2{display:block;font-size:13px;color:var(--mut);font-weight:400}
 .fh{color:#ff7a6b;font-weight:700}.fa{color:#6fa8ff;font-weight:700}
-.wtab{margin-top:4px}.wtab tr.me td{background:rgba(255,209,0,.08)}
+.wtab{margin-top:4px}
+.rp{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px;background:var(--well)}
+.rp-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rp h3{margin:0;font-size:17px}
+.rp ul{list-style:none;margin:8px 0 4px;padding:0}
+.rp li{padding:9px 0;border-top:1px solid var(--line)}
+.rp li:first-child{border-top:0}
+.rp-n{display:flex;align-items:center;gap:8px;font-weight:600}
+.rp-n a{flex:1 1 auto;min-width:0}
+.rp-go{min-height:30px;padding:0 10px;font-size:13px}
+.rp-d{font-size:14px;margin-top:3px;line-height:1.45}
+.rp-l{margin-top:3px}
+.rp .pos{color:var(--pos)}
+.rp .warn{color:var(--hdr)}
+.srcs a{white-space:nowrap}.wtab tr.me td{background:rgba(255,209,0,.08)}
 tr.on{background:rgba(255,209,0,.10)}
 @keyframes flash{0%,40%{background:rgba(255,209,0,.38)}100%{background:rgba(255,209,0,.10)}}
 tr.flash{animation:flash 1.8s ease-out}
@@ -153,7 +167,8 @@ h2{font-size:24px}}
     <div class="hd"><h2 id="wlh">Watchlist</h2><span class="mute small" id="mkname"></span></div>
     <p class="sum" id="sum"></p>
     <div class="vwrow"><div class="chips vw" id="vw" role="group" aria-label="Watchlist view"><button class="chip" data-v="one">This market</button><button class="chip" data-v="cmp">Horde vs Alliance</button></div>
-      <div class="chips vw"><button class="chip" id="wed" type="button" aria-pressed="false">Edit list</button><button class="chip danger" id="wclr" type="button" hidden>Remove all</button></div></div>
+      <div class="chips vw"><button class="chip" id="rpb" type="button" aria-pressed="false" aria-controls="rp">Recently posted</button><button class="chip" id="wed" type="button" aria-pressed="false">Edit list</button><button class="chip danger" id="wclr" type="button" hidden>Remove all</button></div></div>
+    <div class="rp" id="rp" hidden></div>
     <p class="small mute" id="snote" hidden>The first 14 items are starters the app adds for new users. Tap <b>Edit list</b> to remove any of them.</p>
     <form id="addf" class="row" autocomplete="off">
       <input id="addn" placeholder="Add any item by name, AHledger link or ID" autocomplete="off" aria-label="Item to add" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false">
@@ -341,10 +356,11 @@ h2{font-size:24px}}
       <ul>
         <li>Prices come live from <a href="https://ahledger.com" rel="nofollow" target="_blank" id="attr">AHledger</a> every minute while this page is open. AHledger builds them from scans players upload, so each item shows when its market was last scanned.</li>
         <li>Busy markets are often minutes old; quiet ones can be hours old. The in-game auction house is the only truly live view.</li>
+        <li>Blackwater prices, Blizzard's hourly numbers and Recently posted come from <a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Umbral Market</a>, which reads Blizzard's own auction data about once an hour.</li>
         <li>Prices are never saved. Only your watchlist, targets and settings are kept, in this browser.</li>
         <li>Alerts fire while the page is open. On iPhone, add it to your Home Screen first (Share, then Add to Home Screen).</li>
       </ul>
-      <p class="small mute"><a href="https://ahledger.com" rel="nofollow" target="_blank">Prices from AHledger</a>. Not affiliated with AHledger or Blizzard. Item icons and names © Blizzard Entertainment.</p>
+      <p class="small mute"><a href="https://ahledger.com" rel="nofollow" target="_blank">Prices from AHledger</a>. <a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a>. Not affiliated with AHledger, Umbral Market or Blizzard. Item icons and names © Blizzard Entertainment.</p>
     </div>
     <div class="card">
       <h2>Move your watchlist</h2>
@@ -401,6 +417,12 @@ h2{font-size:24px}}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const API='https://api.ahledger.com/v1',STORE='forever-ah-ledger.v2',EVERY=60;
+/* Umbral Market: Blizzard's own auction data for every Forever house (Blackwater too), read about once an hour, free
+   and open to browsers. Its terms: a visible "Data by Umbral Market" link wherever its numbers show, item names linked
+   to its item pages, gentle use, and no re-publishing it as a feed. Kept in memory only, like AHledger's prices. */
+const UM='https://umbralmarket.com/api/forever/v1',UMH='https://umbralmarket.com/forever',UMC={h:{},it:new Map(),hi:new Map()};
+const UMCREDIT=`<a href="${UMH}" target="_blank" rel="noopener">Data by Umbral Market</a>`,umUrl=id=>`${UMH}/item/${id}`;
+const RP={open:false,busy:false,at:0,tried:0,mk:'',um:new Map(),err:'',tok:0};
 const RS={normal:'Normal',pvp:'PvP',rp:'RP',rppvp:'RP-PvP'},FS={alliance:'Alliance',horde:'Horde'};
 const CAT=`12717|Plans: Lionheart Helm;18518|Pattern: Hide of the Wild;18414|Pattern: Belt of the Archmage;15051|Black Dragonscale Shoulders;20539|Runed Stygian Belt;6456|Acidic Slime;8150|Deeprock Salt;275682|Excitable Slime;11165|Formula: Enchant Weapon - Lesser Elemental Slayer;5543|Plans: Iridescent Hammer;21071|Raw Sagefish;254046|Pattern: Golden Cord;264140|Craftsman's Writ: Truesilver Transformer;264159|Craftsman's Writ: Ghostweave Vest;264074|Craftsman's Writ: Golden Scale Coif;277492|Scroll of Khadgar's Unlocking;278265|Nutritious Slime Sludge;5165|Sunscale Feather;1081|Crisp Spider Meat;5075|Blood Shard;774|Malachite;20747|Lesser Mana Oil;4306|Silk Cloth;2589|Linen Cloth;20750|Wizard Oil;3404|Buzzard Wing;14342|Mooncloth;18335|Pristine Black Diamond;12363|Arcane Crystal;2515|Sharp Arrow;8069|Crafted Solid Shot;3030|Razor Arrow;15997|Thorium Shells;11285|Jagged Arrow;8068|Crafted Heavy Shot;3033|Solid Shot;10512|Hi-Impact Mithril Slugs;260631|Arcane Wine;4092|Prismatic Basilisk Scale;264091|Craftsman's Writ: Dark Iron Bomb;264072|Craftsman's Writ: Blue Glittering Axe;264087|Craftsman's Writ: Fire Goggles;264107|Craftsman's Writ: Shadoweave Robe;264076|Craftsman's Writ: Wicked Mithril Blade;264137|Craftsman's Writ: Gnomish Alarm-O-Bot;8067|Crafted Light Shot;18042|Thorium Headed Arrow;2516|Light Shot;2519|Heavy Shot;10513|Mithril Gyro-Shot;13755|Raw Winter Squid;14047|Runecloth;4592|Longjaw Mud Snapper;2512|Rough Arrow;2318|Light Leather;9399|Precision Arrow;4304|Thick Leather;10940|Strange Dust;3465|Exploding Shot;11284|Accurate Slugs;2319|Medium Leather;18945|Dark Iron Residue;6289|Raw Longjaw Mud Snapper;12404|Dense Sharpening Stone;765|Silverleaf;11184|Blue Power Crystal;6358|Oily Blackmouth;3464|Feathered Arrow;6359|Firefin Snapper;2581|Heavy Linen Bandage;11083|Soul Dust;13422|Stonescale Eel;6362|Raw Rockscale Cod;8170|Rugged Leather;730|Murloc Eye;13466|Plaguebloom;8153|Wildvine;3860|Mithril Bar;10620|Thorium Ore;4603|Raw Spotted Yellowtail;3356|Kingsblood;13465|Mountain Silversage;4234|Heavy Leather;12365|Dense Stone;13927|Cooked Glossy Mightfish;4461|Raptor Hide;249428|Pristine Hide;7912|Solid Stone;13423|Stonescale Oil;12359|Thorium Bar;2838|Heavy Stone;2934|Ruined Leather Scraps;2678|Mild Spices;11188|Yellow Power Crystal;13935|Baked Salmon;17056|Light Feather;4357|Rough Blasting Powder;2835|Rough Stone;2841|Bronze Bar;3530|Wool Bandage;3575|Iron Bar;10938|Lesser Magic Essence;11185|Green Power Crystal;4338|Mageweave Cloth;2321|Fine Thread;8365|Raw Mithril Head Trout;6889|Small Egg;13930|Filet of Redgill;13758|Raw Redgill;248825|Fel Leather;11186|Red Power Crystal;16204|Illusion Dust;2836|Coarse Stone;13928|Grilled Squid;6370|Blackmouth Oil;3357|Liferoot;2449|Earthroot;769|Chunk of Boar Meat;6308|Raw Bristle Whisker Catfish;13890|Raw Plated Armorfish;3358|Khadgar's Whisker;6657|Savory Deviate Delight;13760|Raw Sunscale Salmon;13759|Raw Nightfin Snapper;8831|Purple Lotus;6450|Silk Bandage;4289|Salt;5997|Elixir of Minor Defense;18045|Tender Wolf Steak;12208|Tender Wolf Meat;13754|Raw Glossy Mightfish;15420|Ironfeather;2452|Swiftthistle`.split(';').map(x=>{const i=x.indexOf('|');return[+x.slice(0,i),x.slice(i+1)]});
 const BYNAME=new Map(CAT.map(([i,n])=>[n.toLowerCase(),i])),BYID=new Map(CAT);
@@ -473,7 +495,10 @@ const TW=[24,12,6,3];
 function typ(series){const s=(Array.isArray(series)?series:[]).map(p=>({t:Date.parse(p&&p.t),v:num(p&&p.min)})).filter(p=>p.t&&p.v!=null);if(!s.length)return null;
   const end=Math.max(...s.map(p=>p.t)),o={};
   for(const h of TW){const v=s.filter(p=>p.t>end-h*36e5).map(p=>p.v).sort((a,b)=>a-b),n=v.length;o[h]=n?{v:Math.round(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2),n}:null}return o}
-function fromPrices(j){const l=j&&j.latest||{};if(j&&j.item)meta(num(j.item.id),typeof j.item.icon==='string'?j.item.icon:null,qual(j.item.quality));return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:'',ty:typ(j&&j.series)}}
+// The last two scans in an item's AHledger history: units and auctions up at each, and the cheapest.
+function two(series){const s=(Array.isArray(series)?series:[]).map(p=>({t:Date.parse(p&&p.t),q:num(p&&p.quantity),n:num(p&&p.auctions),min:num(p&&p.min)})).filter(p=>p.t&&(p.q!=null||p.n!=null)).sort((a,b)=>a.t-b.t);
+  return s.length>1?{a:s[s.length-2],b:s[s.length-1]}:null}
+function fromPrices(j){const l=j&&j.latest||{};if(j&&j.item)meta(num(j.item.id),typeof j.item.icon==='string'?j.item.icon:null,qual(j.item.quality));return{name:j&&j.item&&typeof j.item.name==='string'?j.item.name:null,min:num(l.minBuyout),med:num(l.median),m7:num(l.median7d),m30:num(l.median30d),qty:num(l.quantity),spd:num(j&&j.sales&&j.sales.estimatedPerDay),at:Date.parse(l.observedAt)||null,src:typeof l.source==='string'?l.source:'',ty:typ(j&&j.series),rp:two(j&&j.series)}}
 
 async function prices(m,ids){const out=new Map(),tries=mode==='each'?[]:mode?[mode]:['dot','slash'];let shape=false;
   for(const t of tries){try{const j=await getJ(`${API}/tooltip/${t==='dot'?m:m.replace(/\./g,'/')}?items=${ids.join(',')}`);RAW=`tooltip (${t}):\n`+JSON.stringify(j,null,1).slice(0,3000);const r=parseTip(j);if(r.size){mode=t;return r}shape=true}catch(e){if(e.status===429)throw e}}
@@ -488,13 +513,64 @@ function signal(it,r){if(!r||(r.min==null&&r.med==null))return['none','No data']
 function status(t,k){const e=$('#st');e.textContent=t;e.dataset.k=k||''}
 async function enrich(m,map){if(mode==='each')return;const ids=[...map.keys()].slice(0,40);let fails=0,i=0;
   const work=async()=>{while(i<ids.length&&fails<2){const id=ids[i++];try{const f=fromPrices(await getJ(`${API}/prices/${m}/${id}?range=24h`)),r=map.get(id);
-    if(r){r.m7=f.m7;r.m30=f.m30;r.ty=f.ty;if(r.spd==null)r.spd=f.spd;if(!r.at)r.at=f.at}}catch(e){fails+=e.status===429?2:1}}};
+    if(r){r.m7=f.m7;r.m30=f.m30;r.ty=f.ty;r.rp=f.rp;if(r.spd==null)r.spd=f.spd;if(!r.at)r.at=f.at}}catch(e){fails+=e.status===429?2:1}}};
   await Promise.all([work(),work(),work()])}
+const secs=v=>{v=num(v);return v==null?null:v<1e12?v*1e3:v};
+async function umJ(path){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
+  try{const r=await fetch(UM+path,{signal:ac.signal});if(!r.ok){const e=new Error('Umbral Market answered '+r.status);e.status=r.status;throw e}return await r.json()}
+  catch(e){if(e.status)throw e;throw new Error('Could not reach Umbral Market')}finally{clearTimeout(to)}}
+// The house ids of a region's Alliance, Horde and Blackwater (neutral) auction houses for each realm type, cached an hour.
+async function umHouses(rg){const c=UMC.h[rg];if(c&&Date.now()-c.at<36e5)return c.v;const j=await umJ(`/houses?region=${rg}`),v={};
+  for(const x of(j&&Array.isArray(j.sets)?j.sets:[])){const k=String(x&&x.ruleset||'').toLowerCase().replace(/[^a-z]/g,'').replace(/^pve$/,'normal');if(k&&x.houses)v[k]=x.houses}
+  UMC.h[rg]={at:Date.now(),v};return v}
+async function umHouse(m=C.mk){return(await umHouses(m.r))[m.s]||null}
+// One item in every house of the region (plain item only, not "of the Bear" variants), cached 10 minutes.
+async function umItem(id,rg){const k=rg+'|'+id,c=UMC.it.get(k);if(c&&Date.now()-c.at<6e5)return c.v;let v;
+  try{const j=await umJ(`/item/${id}?region=${rg}`);v={url:typeof j.url==='string'&&j.url.startsWith(UMH+'/')?j.url:umUrl(id),
+    rows:(Array.isArray(j.prices)?j.prices:[]).filter(x=>x&&!x.bkey).map(x=>({house:String(x.house),at:secs(x.ts),min:num(x.minp),med:num(x.med),qty:num(x.qty)}))}}
+  catch(e){if(e.status!==404)throw e;v={url:umUrl(id),rows:[]}}
+  UMC.it.set(k,{at:Date.now(),v});return v}
+// One item's hourly points over the last day in one house, cached 30 minutes.
+async function umHist(id,rg,house){const k=rg+'|'+house+'|'+id,c=UMC.hi.get(k);if(c&&Date.now()-c.at<18e5)return c.v;let v=[];
+  try{const j=await umJ(`/history/${id}?region=${rg}&house=${house}&period=24h`),F=Array.isArray(j.fields)?j.fields:['ts','minp','mkt','med','qty'],ix=n=>F.indexOf(n);
+    v=(Array.isArray(j.points)?j.points:[]).map(p=>Array.isArray(p)?{t:secs(p[ix('ts')]),min:num(p[ix('minp')]),qty:num(p[ix('qty')])}:{t:secs(p&&p.ts),min:num(p&&p.minp),qty:num(p&&p.qty)})
+      .filter(p=>p.t&&p.qty!=null).sort((a,b)=>a.t-b.t)}
+  catch(e){if(e.status!==404)throw e}
+  UMC.hi.set(k,{at:Date.now(),v});return v}
+
+/* Recently posted: watchlist items with more listings than at the previous check. Blizzard's hourly data (via Umbral
+   Market) compares the last two hours; AHledger compares its last two player scans. Both are net counts. */
+async function loadRP(){if(RP.busy)return;const tok=++RP.tok,m=mid(),mk={...C.mk};RP.busy=true;RP.tried=Date.now();RP.err='';renderRP();
+  try{const h=await umHouse(mk),house=h&&h[mk.f];if(!house)throw new Error("Umbral Market doesn't list this market yet");
+    const ids=C.items.map(i=>i.id).slice(0,40),out=new Map();let i=0,stop=false;
+    const work=async()=>{while(i<ids.length&&!stop){const id=ids[i++];try{out.set(id,await umHist(id,mk.r,house))}catch(e){if(e.status===429)stop=true}}};
+    await Promise.all([work(),work(),work()]);if(tok!==RP.tok)return;RP.um=out;RP.mk=m;RP.at=Date.now();if(stop)RP.err='Umbral Market asked to slow down, so some items are missing. Try again in a minute.'}
+  catch(e){if(tok===RP.tok)RP.err=e.message||'Could not reach Umbral Market'}
+  finally{if(tok===RP.tok){RP.busy=false;renderRP()}}}
+function renderRP(){const box=$('#rp'),btn=$('#rpb');if(!box)return;box.hidden=!RP.open;if(btn)btn.setAttribute('aria-pressed',String(RP.open));if(!RP.open)return;
+  if(!RP.busy&&(RP.mk!==mid()||Date.now()-RP.at>18e5)&&Date.now()-RP.tried>6e4){loadRP();return}
+  const same=RP.mk===mid(),rows=[];let quiet=0;
+  for(const it of C.items){const pts=same&&RP.um.get(it.id),u=pts&&pts.length>1?{a:pts[pts.length-2],b:pts[pts.length-1]}:null,du=u?u.b.qty-u.a.qty:0,
+      ah=(P.get(String(it.id))||{}).rp,da=ah?(ah.a.n!=null&&ah.b.n!=null?{k:'auction',d:ah.b.n-ah.a.n}:{k:'unit',d:(ah.b.q||0)-(ah.a.q||0)}):null;
+    if(du>0||(da&&da.d>0))rows.push({it,u,du,ah,da,score:Math.max(du,da?da.d:0)});else quiet++}
+  rows.sort((x,y)=>y.score-x.score);
+  const was=(a,b)=>a!=null&&b!=null&&a!==b?` <span class="mute">(was ${money(a)})</span>`:'';
+  const li=({it,u,du,ah,da})=>{const ahu=`https://ahledger.com/items/${it.id}-${slug(it.name)}/${mid()}`,lines=[];
+    if(du>0)lines.push(`<b class="pos">+${nfmt(du)}</b> listed since ${clock(u.a.t)} <span class="mute">(Blizzard, hourly)</span> · cheapest ${money(u.b.min)}${was(u.a.min,u.b.min)}`);
+    if(da&&da.d>0)lines.push(`<b class="pos">+${nfmt(da.d)}</b> ${da.k}${da.d===1?'':'s'} between AHledger scans at ${clock(ah.a.t)} and ${clock(ah.b.t)} · cheapest ${money(ah.b.min)}${was(ah.a.min,ah.b.min)}`);
+    return`<li><div class="rp-n">${ico(it.id)}<a class="${qc(it.id)}" href="${umUrl(it.id)}" target="_blank" rel="noopener">${esc(it.name)}</a><button class="chip rp-go" type="button" data-go="${it.id}">View</button></div>${lines.map(l=>`<div class="rp-d">${l}</div>`).join('')}
+      <div class="rp-l small"><a href="${umUrl(it.id)}" target="_blank" rel="noopener">Umbral Market</a> · <a href="${ahu}" target="_blank" rel="nofollow">AHledger</a></div></li>`};
+  const state=RP.busy?'<p class="small mute">Checking Blizzard\'s hourly data on Umbral Market…</p>':RP.err?`<p class="small warn">${esc(RP.err.replace(/\.?$/,'.'))}${rows.length?' Showing AHledger\'s scans only.':''}</p>`:'';
+  box.innerHTML=`<div class="rp-hd"><h3>Recently posted</h3><button class="chip" type="button" id="rpr"${RP.busy?' disabled':''}>Check again</button></div>
+    <p class="small mute">Watchlist items with more listings than at the previous check, in ${esc(mlabel())}. Counts are net: new listings minus sales and expiries.</p>${state}
+    ${rows.length?`<ul>${rows.map(li).join('')}</ul>`:RP.busy?'':'<p class="small">No new listings on your watchlist since the previous check.</p>'}
+    ${rows.length&&quiet?`<p class="small mute">No new listings on ${quiet} other item${quiet===1?'':'s'}.</p>`:''}
+    <p class="small mute rp-src">${UMCREDIT} (Blizzard's hourly data) · <a href="https://ahledger.com" target="_blank" rel="nofollow">Prices from AHledger</a> (player scans)</p>`}
 function tick(){if(busy)return;if(err){status(err,'warn');return}if(!last)return;const s=Math.max(0,Math.round((next-Date.now())/1e3));
   const scan=Math.max(0,...[...P.values()].map(r=>r.at||0));
   status(`Live from AHledger · ${scan?`market scanned ${ago(scan)}`:`updated ${clock(last)}`} · next update in ${s}s`,'live')}
 async function refresh(){if(busy)return;busy=true;clearTimeout(refresh.t);const my=++gen,m=mid(),ids=C.items.map(i=>i.id);status('Updating from AHledger…','live');let wait=EVERY;
-  try{const[r,o]=ids.length?await Promise.all([prices(m,ids),prices(mid(other()),ids).catch(()=>null)]):[new Map(),new Map()];if(my!==gen)return;{const old=P;for(const[id,x]of r){const y=old.get(id);if(y){if(x.ty==null)x.ty=y.ty;if(x.m7==null)x.m7=y.m7;if(x.m30==null)x.m30=y.m30}}}P=r;PO=o||new Map();POok=!!o;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
+  try{const[r,o]=ids.length?await Promise.all([prices(m,ids),prices(mid(other()),ids).catch(()=>null)]):[new Map(),new Map()];if(my!==gen)return;{const old=P;for(const[id,x]of r){const y=old.get(id);if(y){if(x.ty==null)x.ty=y.ty;if(x.rp==null)x.rp=y.rp;if(x.m7==null)x.m7=y.m7;if(x.m30==null)x.m30=y.m30}}}P=r;PO=o||new Map();POok=!!o;debug();for(const it of C.items){const x=P.get(String(it.id));if(x&&x.name&&x.name!==it.name)it.name=x.name}persist();err='';last=Date.now();alerts();render();
     await enrich(m,r);if(my!==gen)return;debug();wait=Math.max(EVERY,Math.ceil((ids.length+4)/25*60))}
   catch(e){if(my!==gen)return;wait=e.status===429?Math.max(e.retry,30):EVERY;err=e.status===429?`AHledger asked to slow down. Trying again in ${wait}s`:`${e.message}. Trying again in ${wait}s`}
   finally{if(my===gen){busy=false;next=Date.now()+wait*1e3;refresh.t=setTimeout(()=>{if(document.visibilityState!=='hidden')refresh()},wait*1e3);render();loadDetail();tick()}}}
@@ -548,14 +624,16 @@ function render(){$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',Str
     if(C.cmp)return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}${fcell(h,hOk,'Horde')}${fcell(a,aOk,'Alliance')}<td class="num" data-l="Cheapest at">${atc(h,a)}</td>${sigCell(sg,it)}</tr>`;
     return`<tr class="${it.id===C.sel?'on':''}${it.id===FL.id&&Date.now()-FL.t<1800?' flash':''}" data-row="${it.id}">${nameCell(it)}<td class="num" data-l="Cheapest">${loading?'…':money(r&&r.min)}</td><td class="num" data-l="Typical 24h">${loading?'…':money(t24(r))}</td><td class="num ${v!=null&&v<=-.15?'up':v!=null&&v>=.15?'dn':''}" data-l="vs 7d">${pct(v)}</td><td class="num" data-l="Listed">${nfmt(r&&r.qty)}</td><td class="num" data-l="Sold/day">${nfmt(r&&r.spd)}</td>${sigCell(sg,it)}</tr>`}).join('')
     :`<tr><td colspan="${cols.length}" class="empty">Your watchlist is empty. Add an item above.</td></tr>`;
-  renderDetail()}
+  renderDetail();renderRP()}
 
 async function loadDetail(){const it=item(C.sel);if(!it){detail=null;renderDetail();return}const m=mid(),tag=m+'|'+it.id+'|'+C.range;
-  const d={tag,series:[],at:null,src:'',url:null,fail:false,other:undefined,ty:null};
+  const d={tag,series:[],at:null,src:'',url:null,fail:false,other:undefined,ty:null,um:null};
+  const umP=Promise.all([umHouse(),umItem(it.id,C.mk.r)]).then(([h,x])=>({h,url:x.url,rows:x.rows}),()=>({err:true,url:umUrl(it.id)}));
   try{const j=await getJ(`${API}/prices/${m}/${it.id}?range=${C.range}`);const f=fromPrices(j);d.at=f.at;d.src=f.src;d.ty=f.ty;
     d.series=(Array.isArray(j.series)?j.series:[]).map(p=>({t:Date.parse(p.t),min:num(p.min),med:num(p.median),q:num(p.quantity)})).filter(p=>p.t&&(p.min!=null||p.med!=null)).sort((a,b)=>a.t-b.t);
     const u=j.attribution&&j.attribution.url;if(typeof u==='string'&&u.startsWith('https://ahledger.com/'))d.url=u;
     if(!P.get(String(it.id))&&(f.min!=null||f.med!=null))P.set(String(it.id),f)}catch{d.fail=true}
+  d.um=await umP;
   if(tag===mid()+'|'+C.sel+'|'+C.range){detail=d;renderDetail()}}
 
 function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forEach(e=>e.style.display=on?'':'none');
@@ -569,11 +647,18 @@ function renderDetail(){const it=item(C.sel),on=!!it;$$('#item>*:not(.hd)').forE
   $('#ity').innerHTML=TW.map(h=>{const x=ty&&ty[h];return`<div><span>Last ${h} hours</span><b>${money(x&&x.v)}</b>${x?`<small class="mute">${x.n} scan${x.n===1?'':'s'}</small>`:''}</div>`}).join('');
   $('#ifigs').innerHTML=[['Median listing',money(r&&r.med)],['7-day median',money(r&&r.m7)],['30-day median',money(r&&r.m30)],['Units listed',nfmt(r&&r.qty)],['Sold per day',nfmt(r&&r.spd)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
   $$('#rng .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===C.range)));
+  const um=d&&d.um,uh=um&&um.h,urow=f=>uh&&um.rows&&uh[f]!=null?um.rows.find(x=>x.house===String(uh[f]))||'none':null,uat=um&&um.rows?Math.max(0,...um.rows.map(x=>x.at||0)):0;
+  const ucell=x=>x&&x!=='none'&&(x.min??x.med)!=null?`<td class="num">${money(x.min)}</td><td class="num">${money(x.med)}</td><td class="num">${nfmt(x.qty)}</td>`:`<td class="num mute" colspan="3">${!um?'…':um.err?'Couldn\'t load':'Not listed'}</td>`;
   const wr=[['horde',(C.mk.f==='horde'?P:PO).get(String(it.id)),C.mk.f==='horde'||POok],['alliance',(C.mk.f==='alliance'?P:PO).get(String(it.id)),C.mk.f==='alliance'||POok]];
   $('#other').innerHTML=`<h3>Where it's listed</h3><div class="scroll" style="margin:0"><table class="rtab wtab"><thead><tr><th>Auction house</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">Listed</th></tr></thead><tbody>`+
     wr.map(([f,x,ok])=>`<tr class="${f===C.mk.f?'me':''}"><td><span class="${f==='horde'?'fh':'fa'}">${FS[f]}</span>${f===C.mk.f?' <span class="mute small">(selected)</span>':''}</td>${!ok?'<td class="num mute" colspan="3">Couldn\'t load</td>':x&&(x.min??x.med)!=null?`<td class="num">${money(x.min)}</td><td class="num">${money(x.med)}</td><td class="num">${nfmt(x.qty)}</td>`:'<td class="num mute" colspan="3">Not listed</td>'}</tr>`).join('')+
-    `<tr><td>Blackwater <span class="mute small">(neutral)</span></td><td class="num" colspan="3"><span class="mute">Not tracked by AHledger</span> · <a href="https://wow.gg/auction-house/forever/item/${it.id}/${slug(it.name)}" target="_blank" rel="noopener">Check on wow.gg</a></td></tr></tbody></table></div>
-    <p class="small mute">Each faction's three capitals share one auction house. You can buy from your own faction's house or from Blackwater in Booty Bay, Gadgetzan and Everlook, but not from the other faction's.</p>`;
+    `<tr><td>Blackwater <span class="mute small">(neutral)</span>*</td>${ucell(urow('neutral'))}</tr></tbody></table></div>
+    <p class="small mute">Horde and Alliance from AHledger's player scans. *Blackwater, which AHledger doesn't track, from Blizzard's hourly data via ${UMCREDIT}.</p>
+    <h3>Blizzard's hourly data</h3><div class="scroll" style="margin:0"><table class="rtab wtab"><thead><tr><th>Auction house</th><th class="num">Cheapest</th><th class="num">Median</th><th class="num">Listed</th></tr></thead><tbody>`+
+    [['horde',`<span class="fh">${FS.horde}</span>`],['alliance',`<span class="fa">${FS.alliance}</span>`],['neutral','Blackwater']].map(([f,lab])=>`<tr class="${f===C.mk.f?'me':''}"><td>${lab}</td>${ucell(urow(f))}</tr>`).join('')+
+    `</tbody></table></div><p class="small mute">${uat?`Blizzard published ${esc(ago(uat))}. `:''}${UMCREDIT}, which reads Blizzard's auction data about once an hour.</p>
+    <p class="small mute">Each faction's three capitals share one auction house. You can buy from your own faction's house or from Blackwater in Booty Bay, Gadgetzan and Everlook, but not from the other faction's.</p>
+    <p class="small srcs">Sources for this item: <a href="${esc(url)}" target="_blank" rel="nofollow">AHledger</a> · <a href="${esc(um&&um.url||umUrl(it.id))}" target="_blank" rel="noopener">Umbral Market</a> · <a href="https://wow.gg/auction-house/forever/item/${it.id}/${slug(it.name)}" target="_blank" rel="noopener">wow.gg</a> · <a href="https://www.wowhead.com/forever/item=${it.id}" target="_blank" rel="noopener">Wowhead</a></p>`;
   for(const[id,v]of[['#tb',it.buy],['#ts',it.sell]])if(document.activeElement!==$(id))$(id).value=mtxt(v);
   $('#tk').value=it.kind;if(document.activeElement!==$('#cc'))$('#cc').value=C.cut;
   calc();draw()}
@@ -717,6 +802,9 @@ let EDIT=false,clrArm=0;
 function removeItem(id){const i=C.items.findIndex(x=>x.id===id);if(i<0)return;C.items.splice(i,1);C.pins=C.pins.filter(x=>x!==id);C.edited=true;if(C.sel===id)C.sel=C.items[0]?C.items[0].id:null;persist();render();loadDetail()}
 $('#rm').addEventListener('click',()=>{if(C.sel)removeItem(C.sel)});
 $('#wed').addEventListener('click',()=>{EDIT=!EDIT;render()});
+$('#rpb').addEventListener('click',()=>{RP.open=!RP.open;if(RP.open&&!RP.busy&&(RP.mk!==mid()||Date.now()-RP.at>18e5))loadRP();else renderRP()});
+$('#rp').addEventListener('click',e=>{if(e.target.closest('#rpr')){UMC.hi.clear();loadRP();return}const g=e.target.closest('[data-go]');if(!g)return;
+  C.sel=+g.dataset.go;persist();render();loadDetail();$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
 $('#wclr').addEventListener('click',()=>{if(!clrArm){clrArm=setTimeout(()=>{clrArm=0;$('#wclr').textContent='Remove all'},4000);$('#wclr').textContent='Tap again to remove all';return}
   clearTimeout(clrArm);clrArm=0;$('#wclr').textContent='Remove all';C.items=[];C.pins=[];C.sel=null;C.edited=true;EDIT=false;persist();render();loadDetail()});
 $('#ex').addEventListener('click',async()=>{const t=JSON.stringify({app:'forever-ah-ledger',v:2,...C});
@@ -943,10 +1031,11 @@ function clearShot(){SHOT.urls.forEach(u=>URL.revokeObjectURL(u));SHOT.urls=[];S
 function closeShot(){SHOT.tok++;SHOT.busy=false;$('#shot').hidden=true;$('#shot').classList.remove('busy');clearShot();$('#shb').disabled=false;if(SHOT.ret&&SHOT.ret.focus)SHOT.ret.focus({preventScroll:true});SHOT.ret=null}
 const AREA=15e6,SIDE=16000; // iPhone canvases top out around 16.7 million pixels
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-// AHledger's terms: where its link can't be clicked, as in a picture, the credit must spell out the address. Every part gets a strip.
-function credit(c,sc){const band=Math.round(30*sc),out=document.createElement('canvas');out.width=c.width;out.height=c.height+band;const x=out.getContext('2d');
+// AHledger's terms: where its link can't be clicked, as in a picture, the credit must spell out the address. Every part gets a strip,
+// which also names Umbral Market, whose numbers can be in the picture too.
+function credit(c,sc){const band=Math.round(46*sc),out=document.createElement('canvas');out.width=c.width;out.height=c.height+band;const x=out.getContext('2d');
   x.drawImage(c,0,0);c.width=c.height=0;x.fillStyle='#0b0908';x.fillRect(0,out.height-band,out.width,band);x.fillStyle='#3a2a14';x.fillRect(0,out.height-band,out.width,Math.max(1,Math.round(sc)));
-  x.fillStyle='#e8dcc2';x.font=`${Math.round(13*sc)}px Figtree, system-ui, sans-serif`;x.textBaseline='middle';x.fillText('Prices from AHledger (ahledger.com)',Math.round(12*sc),out.height-band/2);return out}
+  x.fillStyle='#e8dcc2';x.font=`${Math.round(13*sc)}px Figtree, system-ui, sans-serif`;x.textBaseline='middle';x.fillText('Prices from AHledger (ahledger.com)',Math.round(12*sc),out.height-band*.68);x.fillText('Data by Umbral Market (umbralmarket.com/forever)',Math.round(12*sc),out.height-band*.3);return out}
 // Give up on a step that hangs instead of spinning forever, and say which step it was.
 const within=(p,ms,stage)=>Promise.race([p,sleep(ms).then(()=>{throw Object.assign(new Error('timeout'),{stage})})]);
 async function takeShot(){if(SHOT.busy)return;const tok=++SHOT.tok;SHOT.busy=true;SHOT.ret=document.activeElement;closeTip();clearShot();
