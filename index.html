@@ -298,6 +298,23 @@ h2{font-size:24px}}
 .cfr{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cfr .sk{width:88px;flex:none}
 .rk{background:#ffd100;color:#1a1000}
+.spx{border:1px solid var(--line2);border-radius:8px;padding:12px 14px;margin:0 0 14px}
+.spx .hd{align-items:center;gap:8px 14px;flex-wrap:wrap}
+.spx .hd label{display:flex;align-items:center;gap:8px}
+.spx select{width:auto;min-height:40px}
+.spx>p{margin:6px 0 8px}
+.spb{border-top:1px solid var(--line)}
+.spb summary{list-style:none;cursor:pointer;padding:10px 4px;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.spb summary::-webkit-details-marker{display:none}
+.spb summary::before{content:'\25B8';color:var(--mut);width:1em}.spb[open] summary::before{content:'\25BE'}
+.spb[open] summary,.spb summary:hover{background:rgba(255,209,0,.07)}
+.spn{font-weight:700;color:#fff}
+.spc{font-size:14px;color:var(--mut)}
+.spinfo{margin:4px 0 10px;padding-left:20px;font-size:14px}.spinfo li{margin:3px 0}
+.spb .rbody{padding:2px 4px 14px}
+.sptab td:first-child{min-width:12em}
+.tag.spec{color:var(--hdr);border-color:#4a4f7a}
+@media(max-width:600px){.sptab .opt{display:none}.sptab td:first-child{min-width:0}}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--mut)}
 .tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
@@ -330,6 +347,7 @@ h2{font-size:24px}}
     </div>
     <h3 class="all">All recipes by profession</h3>
     <div class="pchips" id="pch" role="group" aria-label="Profession"></div>
+    <div class="spx" id="spx" hidden></div>
     <div class="ptools">
       <input type="search" id="pq" placeholder="Search recipes or materials" aria-label="Search recipes or materials" autocomplete="off">
       <label>Sort by<select id="ps"><option value="skill">Skill level</option><option value="margin">Profit per item</option><option value="profit">Profit per day</option><option value="cost">Material cost</option></select></label>
@@ -451,7 +469,41 @@ function ago(t){if(!t)return'';const d=Date.now()-t;if(d<6e4)return'just now';if
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const slug=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],edited:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
+/* Profession specializations in WoW Forever: what unlocks each branch, and the recipes only its members can learn.
+   Sources: Warcraft Tavern and WoW-Professions Forever guides; recipe IDs, learn skills and trainer-or-pattern from
+   Forever's game tables (via Forever Profiteer). Recipe rows: [spell ID or 0, name, skill to learn (null: unknown),
+   0 = taught by the specialization trainer, 1 = from a pattern or schematic]. */
+const SOOTH='read the book Soothsaying for Dummies in the small house north of Steamwheedle Port, Tanaris (65.4, 18.6). You don\'t have to redo the quests.';
+const SPEC={
+leatherworking:{req:'Level 40 and Leatherworking 225',pick:'You can only have one.',pat:'Pattern',
+  sw:'To switch, drop Leatherworking (you lose all skill and recipes), level it back up, then '+SOOTH,
+  b:[{id:'elemental',n:'Elemental Leatherworking',s:'Elemental',h:'Brumn Winterhoof, on a hill north of Stromgarde Keep, Arathi Highlands',a:'Sarah Tanner, Searing Gorge',
+    q:'Bring the trainer 2 Heart of Fire, 2 Globe of Water, 2 Core of Earth and 2 Breath of Wind.',
+    r:[[10630,'Gauntlets of the Sea',205,0],[10632,'Helm of Fire',225,0],[19061,'Living Shoulders',245,1],[19059,'Volcanic Leggings',245,1],[19067,'Stormshroud Pants',250,1],[19078,'Living Leggings',260,1],[19076,'Volcanic Breastplate',260,1],[19079,'Stormshroud Armor',260,1],[19090,'Stormshroud Shoulders',270,1],[19101,'Volcanic Shoulders',280,1],[19095,'Living Breastplate',290,1],[26279,'Stormshroud Gloves',290,1],[22928,'Shifting Cloak',300,1]]},
+   {id:'tribal',n:'Tribal Leatherworking',s:'Tribal',h:"Se'Jib, Stranglethorn Vale (the quests start with Jangdor Swiftstrider in Feralas)",a:'Caryssia Moonhunter, Feralas (the quests start with Pratt McGrubben in Feralas)',
+    q:'Do the Wild Leather quests (the first asks for 10 Thick Leather) and Master of the Wild Leather, then turn in a Wild Leather Vest and a Wild Leather Helmet.',
+    r:[[10621,'Wolfshead Helm',200,0],[10647,'Feathered Breastplate',225,0],[19053,'Chimeric Gloves',240,1],[19062,'Ironfeather Shoulders',245,1],[19063,'Chimeric Boots',250,1],[19066,'Frostsaber Boots',250,1],[19068,'Warbear Harness',250,1],[19073,'Chimeric Leggings',255,1],[19074,'Frostsaber Leggings',260,1],[19080,'Warbear Woolies',260,1],[19081,'Chimeric Vest',265,1],[19086,'Ironfeather Breastplate',265,1],[19084,'Devilsaur Gauntlets',265,1],[19087,'Frostsaber Gloves',270,1],[19104,'Frostsaber Tunic',290,1],[16728,'Helm of the Great Chief',290,1],[19097,'Devilsaur Leggings',290,1],[22927,'Hide of the Wild',300,1]]},
+   {id:'dragonscale',n:'Dragonscale Leatherworking',s:'Dragonscale',h:'Thorkaf Dragoneye, Badlands',a:'Peter Galen, Azshara',
+    q:'Bring the trainer 2 Tough Scorpid Breastplate, 2 Tough Scorpid Gloves and 10 Worn Dragonscale.',
+    r:[[10619,'Dragonscale Gauntlets',200,0],[10650,'Dragonscale Breastplate',230,0],[19050,'Green Dragonscale Breastplate',235,1],[19060,'Green Dragonscale Leggings',245,1],[24655,'Green Dragonscale Gauntlets',255,0],[19077,'Blue Dragonscale Breastplate',260,1],[19085,'Black Dragonscale Breastplate',265,1],[19089,'Blue Dragonscale Shoulders',270,1],[19094,'Black Dragonscale Shoulders',270,1],[24654,'Blue Dragonscale Leggings',290,0],[19107,'Black Dragonscale Leggings',290,1],[19054,'Red Dragonscale Breastplate',290,1],[20855,'Black Dragonscale Boots',300,1]]}]},
+engineering:{req:'Level 30 and Engineering 200',pick:'You can only have one.',pat:'Schematic',
+  sw:'Membership has to be renewed every two weeks for 2g at your specialization\'s NPC. To switch, drop Engineering (you lose all skill and recipes), level it back to 200, then '+SOOTH,
+  b:[{id:'gnomish',n:'Gnomish Engineering',s:'Gnomish',h:'Start with Graham Van Talen (Undercity, 75.6, 74.6) or Tinkerwiz (Ratchet, 62.7, 36.3), then go to Oglethorpe Obnoticus (Booty Bay, 28.4, 76.4)',a:'Start with Lilliam Sparkspindle (Stormwind, 54.8, 7.6), Springspindle Fizzlegear (Ironforge, 68.5, 43.5) or Tinkerwiz (Ratchet, 62.7, 36.3), then go to Tinkmaster Overspark (Ironforge, 69.6, 50.3)',
+    q:'Sign the Pledge of Secrecy, then turn in 6 Mithril Tube, 1 Accurate Scope and 2 Advanced Target Dummy.',
+    r:[[15633,"Lil' Smoky",205,1],[12897,'Gnomish Goggles',null,1],[12899,'Gnomish Shrink Ray',null,1],[12902,'Gnomish Net-o-Matic Projector',null,1],[12903,'Gnomish Harm Prevention Belt',null,1],[12905,'Gnomish Rocket Boots',null,1],[12906,'Gnomish Battle Chicken',null,1],[12907,'Gnomish Mind Control Cap',null,1],[12759,'Gnomish Death Ray',null,1],[23129,'World Enlarger',260,1],[23489,'Ultrasafe Transporter: Gadgetzan',null,0]]},
+   {id:'goblin',n:'Goblin Engineering',s:'Goblin',h:'Start with Graham Van Talen (Undercity, 75.6, 74.6) or Tinkerwiz (Ratchet, 62.7, 36.3), then go to Nixx Sprocketspring (Gadgetzan, 52.5, 27.3)',a:'Start with Lilliam Sparkspindle (Stormwind, 54.8, 7.6), Springspindle Fizzlegear (Ironforge, 68.5, 43.5) or Tinkerwiz (Ratchet, 62.7, 36.3), then go to Nixx Sprocketspring (Gadgetzan, 52.5, 27.3)',
+    q:'Sign the Pledge of Secrecy, then turn in 20 Big Iron Bomb, 20 Solid Dynamite and 5 Explosive Sheep.',
+    r:[[15628,'Pet Bombling',205,1],[12717,'Goblin Mining Helmet',205,1],[12718,'Goblin Construction Helmet',null,1],[12716,'Goblin Mortar',null,1],[12760,'Goblin Sapper Charge',null,1],[12754,'The Big One',null,1],[12755,'Goblin Bomb Dispenser',null,1],[8895,'Goblin Rocket Boots',null,1],[12758,'Goblin Rocket Helmet',null,1],[12908,'Goblin Dragon Gun',null,1],[0,'The Mortar: Reloaded',null,null],[23486,'Dimensional Ripper - Everlook',null,0]]}]},
+blacksmithing:{req:'Level 40 and Blacksmithing 200',pick:'Choose Armorsmith or Weaponsmith.',pat:'Plans',
+  note:'Forever\'s guides don\'t list which plans each branch unlocks yet, so Blacksmithing recipes aren\'t sorted into branches here.',
+  b:[{id:'armorsmith',n:'Armorsmith',s:'Armorsmith',h:'Talk to Krathok Moltenfist in Orgrimmar, then take The Art of the Armorsmith from Okothos Ironrager nearby',a:'Talk to Myolor Sunderfury in Ironforge, then take The Art of the Armorsmith from Grumnus Steelshaper nearby',
+    q:'Have 4 Ornate Mithril Helm, 2 Ornate Mithril Boots and 1 Ornate Mithril Breastplate in your bags (crafted or bought).',r:[]},
+   {id:'weaponsmith',n:'Weaponsmith',s:'Weaponsmith',h:'Talk to Krathok Moltenfist in Orgrimmar, then take The Way of the Weaponsmith from Borgosh Corebender nearby',a:'Talk to Myolor Sunderfury in Ironforge, then take The Way of the Weaponsmith from Ironus Coldsteel nearby',
+    q:'Have 4 Moonsteel Broadsword, 4 Massive Iron Axe, 2 Heavy Mithril Axe and 2 Big Black Mace in your bags (crafted or bought).',
+    x:'Weaponsmiths can go on to Master Axesmith (Kilram: Snakestone of the Shadow Huntress, from Shadow Hunter Vosh\'gajin in Lower Blackrock Spire), Master Hammersmith (Lilith the Lithe: Sweet Serenity, from the Crimson Hammersmith in Stratholme) or Master Swordsmith (Seril Scourgebane: Corruption, from the Black Guard Swordsmith in Stratholme). All three trainers are in Everlook, Winterspring. In Classic these needed level 50 and Blacksmithing 250.',r:[]}]}};
+const nk=s=>String(s||'').toLowerCase().replace(/^(pattern|schematic|plans|formula|recipe):\s*/,'').replace(/[^a-z0-9]/g,'');
+const SPX=new Map();for(const[p,S]of Object.entries(SPEC))for(const b of S.b)for(const e of b.r){if(e[0])SPX.set(p+'#'+e[0],{p,b,e});SPX.set(p+':'+nk(e[1]),{p,b,e})}
+function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',spec:{},wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],edited:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
   if(Array.isArray(v.items))c.items=v.items.filter(i=>i&&Number.isInteger(i.id)&&i.id>0).slice(0,100).map(i=>({id:i.id,name:typeof i.name==='string'?i.name.slice(0,80):BYID.get(i.id)||'Item '+i.id,buy:num(i.buy),sell:num(i.sell),kind:i.kind==='g'?'g':'c'}));
@@ -459,7 +511,7 @@ function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(typeof v.prof==='string'&&/^[a-z0-9 _-]{0,40}$/i.test(v.prof))c.prof=v.prof;if(['skill','margin','profit','cost'].includes(v.psort))c.psort=v.psort;if(v.pall===false)c.pall=false;c.pgood=!!v.pgood;
   if(Array.isArray(v.my))c.my=v.my.filter(x=>x&&typeof x.p==='string'&&/^[a-z0-9 _-]{1,40}$/i.test(x.p)).slice(0,12).map(x=>({p:x.p,s:Math.max(1,Math.min(450,parseInt(x.s,10)||300))}));
   if(['ppd','margin','roi'].includes(v.bsort))c.bsort=v.bsort;c.brisk=!!v.brisk;{const k=parseInt(v.bcap,10);if(k>=1&&k<=1000)c.bcap=k}
-  c.cmp=!!v.cmp;c.edited=!!v.edited;c.bunl=!!v.bunl;c.kr=normKR(v.kr);if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','ty','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k==='med'?'ty':v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
+  c.cmp=!!v.cmp;if(v.spec&&typeof v.spec==='object')for(const[k,x]of Object.entries(v.spec))if(SPEC[k]&&typeof x==='string'&&(x==='none'||SPEC[k].b.some(b=>b.id===x)))c.spec[k]=x;c.edited=!!v.edited;c.bunl=!!v.bunl;c.kr=normKR(v.kr);if(Array.isArray(v.pins))c.pins=[...new Set(v.pins.filter(x=>Number.isInteger(x)&&x>0))].slice(0,100);if(v.wsort&&['item','min','med','ty','v7','qty','spd','sig','fh','fa','best'].includes(v.wsort.k))c.wsort={k:v.wsort.k==='med'?'ty':v.wsort.k,dir:v.wsort.dir==='desc'?'desc':'asc'};return c}
 function normKR(k){if(!k||typeof k!=='object'||!Array.isArray(k.profs))return null;
   const profs=k.profs.filter(p=>p&&typeof p.n==='string'&&/^[a-z][a-z ]{1,30}$/i.test(p.n)).slice(0,12).map(p=>({n:p.n,s:Math.max(0,Math.min(450,parseInt(p.s,10)||0)),k:Array.isArray(p.k)?[...new Set(p.k.filter(x=>Number.isInteger(x)&&x>0))].slice(0,3000):[],at:num(p.at)}));
   return profs.length?{who:typeof k.who==='string'?k.who.slice(0,60):'',at:num(k.at),profs}:null}
@@ -894,7 +946,7 @@ async function fetchMeta(ids){const need=[...new Set(ids)].filter(id=>id&&!(META
 function renderProfs(){$('#pch').innerHTML=(PROFS||PDEF).map(p=>`<button class="chip" data-p="${esc(p)}" aria-pressed="${p===C.prof}">${esc(plabel(p))}</button>`).join('');
   $('#ps').value=C.psort;$('#pa').checked=C.pall;$('#pg').checked=C.pgood;$('#pmk').textContent=mlabel()}
 
-function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#psum'),note=$('#pnote');$('#pmore').hidden=true;
+function renderCraft(){$('#pmk').textContent=mlabel();renderSpec();const L=$('#rl'),sum=$('#psum'),note=$('#pnote');$('#pmore').hidden=true;
   if(!C.prof){L.innerHTML='';sum.textContent='Pick a profession to see everything it can craft, with material costs and margins.';note.innerHTML='';return}
   if(CR.err){L.innerHTML='';sum.textContent=CR.err;note.innerHTML='';return}
   if(!CR.data){L.innerHTML='';sum.textContent=`Loading ${plabel(C.prof)} recipes from AHledger…`;return}
@@ -910,13 +962,43 @@ function renderCraft(){$('#pmk').textContent=mlabel();const L=$('#rl'),sum=$('#p
   const page=d.page||`https://ahledger.com/crafting?market=${encodeURIComponent(mid().replace(/\./g,'/'))}&profession=${encodeURIComponent(C.prof)}`;
   note.innerHTML=`${d.asOf?`Prices as of ${esc(clock(d.asOf))} (${esc(ago(d.asOf))}). `:''}Margins assume you buy every material at today's prices and sell the result after the 5% cut. ${d.notes?esc(d.notes)+' ':''}<a href="${esc(page)}" rel="nofollow" target="_blank">Crafting prices from AHledger</a>.`}
 
+/* ---------- Specialization branches ---------- */
+function spHit(r,p){p=p||r.prof||C.prof;if(!SPEC[p])return null;return(r.k&&SPX.get(p+'#'+r.k))||SPX.get(p+':'+nk(r.name))||SPX.get(p+':'+nk(r.rname))||null}
+// Your branch: what you picked, else the branch whose recipes you've learned (from Forever Profiteer).
+function mySpec(p){const S=SPEC[p];if(!S)return null;const v=C.spec[p];if(v)return{id:v,auto:false};
+  const K=krFor(p);if(K){const b=S.b.find(b=>b.r.some(e=>e[0]&&K.has(e[0])));if(b)return{id:b.id,auto:true}}return null}
+function spTag(r,p){const h=spHit(r,p);if(!h)return null;const m=mySpec(h.p);
+  return m&&m.id===h.b.id?['known',`${h.b.s} only: yours`]:m?['unl',`Needs ${h.b.n}`]:['spec',`${h.b.n} only`]}
+// Recipes from a branch you've said isn't yours, and haven't learned, can't be made: Best crafts leaves them out.
+function spBlocked(r,p,K){const h=spHit(r,p);if(!h)return false;const m=mySpec(h.p);return!!(m&&!m.auto&&m.id!==h.b.id&&!(K&&K.has(+r.k)))}
+const spOpen=new Set();
+function renderSpec(){const box=$('#spx'),p=C.prof,S=SPEC[p];if(!S){box.hidden=true;box.innerHTML='';return}box.hidden=false;
+  const m=mySpec(p),K=krFor(p),hd=C.mk.f==='horde',by=new Map();
+  if(CR.data)for(const r of CR.data.recipes){const h=spHit(r,p);if(h&&!by.has(h.e))by.set(h.e,r)}
+  const cur=C.spec[p]||'',mb=m&&S.b.find(b=>b.id===m.id);
+  let h=`<div class="hd"><h3 style="margin:0">Specializations</h3><label class="small">Mine <select id="spsel" aria-label="My ${esc(plabel(p))} specialization">${[['','Not set'],['none','None yet'],...S.b.map(b=>[b.id,b.n])].map(([v,t])=>`<option value="${v}"${cur===v?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>
+  <p class="small">${esc(S.req)} unlock a specialization. ${esc(S.pick)} ${m?`<b>Yours: ${esc(m.id==='none'?'none yet':mb?mb.n:'')}</b>${m.auto?' (from your learned recipes)':''}.`:''} ${K?'':C.kr?`Your loaded recipes don't include ${esc(plabel(p))}.`:'Load your recipes under My professions to see which ones you have and which you\'re missing.'}</p>`;
+  for(const b of S.b){const yours=m&&m.id===b.id,other=m&&!yours;
+    const st=b.r.map(e=>{const r=by.get(e),id=e[0]||(r?+r.k:0);return{e,r,kn:K&&id?K.has(id):null}});
+    const nk2=st.filter(x=>x.kn===true).length,miss=st.filter(x=>x.kn===false),tr=miss.filter(x=>x.e[3]===0).length;
+    const cnt=b.r.length?`${b.r.length} recipe${b.r.length===1?'':'s'}`+(K?` · you know ${nk2} · missing ${miss.length}${miss.length?` (${tr} from the trainer, ${miss.length-tr} ${esc(S.pat.toLowerCase())}${miss.length-tr===1?'':'s'})`:''}`:''):'recipes not listed yet';
+    h+=`<details class="spb" data-sb="${esc(b.id)}"${spOpen.has(p+'|'+b.id)?' open':''}><summary><span class="spn">${esc(b.n)}</span>${yours?'<span class="tag known">Yours</span>':other?'<span class="tag unl">Not yours</span>':''}<span class="spc">${cnt}</span></summary><div class="rbody">
+      <ul class="spinfo"><li><b>Needs:</b> ${esc(S.req)}</li><li><b>${hd?'Horde':'Alliance'}:</b> ${esc(hd?b.h:b.a)}</li><li><b>Quest:</b> ${esc(b.q)}</li><li class="mute"><b>${hd?'Alliance':'Horde'}:</b> ${esc(hd?b.a:b.h)}</li>${b.x?`<li>${esc(b.x)}</li>`:''}</ul>`;
+    if(b.r.length)h+=`<div class="scroll" style="margin:0"><table class="rtab sptab"><thead><tr><th>Recipe</th><th class="num">Skill</th><th class="opt">From</th><th class="num">Profit</th><th>You</th></tr></thead><tbody>${st.map(({e,r,kn})=>{const pi=r?per(r):null;
+      return`<tr><td><span style="display:inline-flex;align-items:center">${r&&r.rid?ico(r.rid)+`<span class="${qc(r.rid)}">${esc(e[1])}</span>`:esc(e[1])}</span></td><td class="num">${e[2]??(r&&r.skill!=null?r.skill:'—')}</td><td class="opt">${e[3]===0?'Trainer':e[3]===1?esc(S.pat):'—'}</td><td class="num">${pi==null?'<span class="mute">—</span>':`<span class="${r.unp?'mute':pi>0?'up':pi<0?'dn':''}">${pi>0?'+':''}${money(pi)}</span>`}</td><td>${kn===true?'<span class="up">Learned</span>':kn===false?(other?'<span class="dn">Locked</span>':'<span class="dn">Missing</span>'):'<span class="mute">—</span>'}</td></tr>`}).join('')}</tbody></table></div>`;
+    h+=`</div></details>`}
+  h+=`<p class="small mute" style="margin:8px 0 0">${S.note?esc(S.note)+' ':''}${S.sw?esc(S.sw)+' ':''}Skill is what it takes to learn the recipe. Profit is per item at today's prices, when AHledger prices the recipe${C.pall?'':' (tick "Include recipes with unpriced materials" for more)'}. Branch lists come from WoW Forever guides and may miss recipes Forever added.</p>`;
+  box.innerHTML=h}
+$('#spx').addEventListener('change',e=>{if(e.target.id!=='spsel')return;const v=e.target.value;if(v)C.spec[C.prof]=v;else delete C.spec[C.prof];persist();renderCraft();if(C.my.some(x=>x.p===C.prof))loadBest()});
+$('#spx').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.spb')){const k=C.prof+'|'+d.dataset.sb;d.open?spOpen.add(k):spOpen.delete(k)}},true);
 const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
 const yv=r=>Math.max(1,((r.qmin||1)+(r.qmax||r.qmin||1))/2),per=r=>r.margin==null?null:r.margin/yv(r);
 function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.margin/r.cost:null,ok=(rank?'b:':'')+r.k;
   const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
   const meta=e?`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Per item <b>${money(per(r))}</b> ${pct(e.roi)}</span>${yv(r)>1?`<span>Per craft <b>${money(r.margin)}</b></span>`:''}<span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.known?'· learned':r.skill!=null?`~${r.skill}`:''}</span>`
     :`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
-  const tags=e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
+  const sp=!e?spTag(r):null;
+  const tags=sp?`<div class="tags"><span class="tag ${sp[0]}">${esc(sp[1])}</span></div>`:e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
   let big,lab;if(e&&C.bsort==='ppd'){big=money(e.yp);lab='your profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{const pi=per(r);big=pi==null?'—':(pi>0?'+':'')+money(pi);lab=r.unp?'per item, before unpriced':pc==null?'per item':`per item · ${pct(pc)}`}
   return`<li><details class="rc" data-k="${esc(ok)}"${openR.has(ok)?' open':''}><summary><div><div class="rn">${head}${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
       <div class="rm">${meta}</div>${tags}</div>
@@ -936,7 +1018,8 @@ function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),q
   if(r.unp)why.push('unpriced materials');if(roi!=null&&roi<.05)why.push('margin under 5%');if(r.margin!=null&&r.margin<50)why.push('margin under 50c');if(spd!=null&&spd<1)why.push('sells less than once a day');
   const days=qty!=null&&spd?qty/spd:null;if(days!=null&&days>3)tags.push(['flood',`Flooded: ${days>99?'99+':Math.round(days)} days of stock listed`]);
   const m7=BEST.spike.get(r.rid);if(m7&&r.price!=null&&r.price>m7*1.3)tags.push(['spike',`Price spike: ${pct((r.price-m7)/m7)} vs 7-day median`]);
-  if(r.known===false)tags.push(['unl','Not learned: may need a pattern or more skill']);
+  const sp=spTag(r);if(sp&&!(sp[0]==='known'&&r.known))tags.push(sp);
+  if(r.known===false&&!(sp&&sp[0]==='unl'))tags.push(['unl','Not learned: may need a pattern or more skill']);
   return{r,spd,qty,roi,ppd,yp,tags,why,risky:why.length>0}}
 function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?per(e.r):C.bsort==='roi'?e.roi:e.yp;
   return BEST.list.filter(r=>r.margin>0).map(evalR).sort((a,b)=>(v(b)??-1e15)-(v(a)??-1e15))}
@@ -945,7 +1028,7 @@ async function loadBest(){const my=C.my.slice(),tag=mid()+'|'+JSON.stringify(my)
   BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();
   const all=[];let fails=0,asOf=0;
   for(const x of my){try{const d=await getCraft(x.p),K=krFor(x.p);asOf=Math.max(asOf,d.asOf||0);
-    all.push(...d.recipes.filter(r=>K?K.has(+r.k)||(C.bunl&&(r.skill==null||r.skill<=x.s)):r.skill==null||r.skill<=x.s).map(r=>({...r,reag:r.reag.map(g=>({...g})),known:K?K.has(+r.k):null})))}catch{fails++}}
+    all.push(...d.recipes.filter(r=>!spBlocked(r,x.p,K)&&(K?K.has(+r.k)||(C.bunl&&(r.skill==null||r.skill<=x.s)):r.skill==null||r.skill<=x.s)).map(r=>({...r,reag:r.reag.map(g=>({...g})),known:K?K.has(+r.k):null})))}catch{fails++}}
   if(BEST.tag!==tag)return;
   if(fails&&!all.length){BEST.err='Couldn\'t load recipes from AHledger. Trying again shortly.';renderBest();return}
   const ids=[...new Set(all.flatMap(r=>[r.rid,...r.reag.map(g=>g.id)]).filter(Boolean))].slice(0,900);
