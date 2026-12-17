@@ -138,8 +138,9 @@ tr.flash{animation:flash 1.8s ease-out}
 .unpin{flex:none;min-height:32px;padding:0 10px;border-radius:99px;border:1px solid #ffd100;background:rgba(255,209,0,.12);color:#ffd100;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .back{display:none;margin:-4px 0 10px;min-height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:rgba(0,0,0,.35);color:var(--ink);font-weight:600;font-size:14px;cursor:pointer}
 @media(max-width:1099px){.back{display:inline-flex;align-items:center}}
-.wl tbody tr:hover{background:rgba(255,255,255,.04)}
-.wl tbody tr.on:hover{background:rgba(255,209,0,.13)}
+.wl tbody tr[data-row]{cursor:pointer}
+@media (hover:hover){.wl tbody tr:hover{background:rgba(255,255,255,.04)}
+.wl tbody tr.on:hover{background:rgba(255,209,0,.13)}}
 .nm{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;font-weight:600;cursor:pointer;width:100%;display:flex;align-items:center;gap:8px;color:#fff}
 .ic{flex:none;width:24px;height:24px;border-radius:4px;border:1px solid #000;box-shadow:0 0 0 1px var(--qc,#6a6a6a);vertical-align:middle;background:#000}
 .ic.blank{display:inline-block;box-shadow:0 0 0 1px #2c2f48;background:#151830}
@@ -771,7 +772,9 @@ $('#wl').addEventListener('click',e=>{const rb=e.target.closest('[data-rm]');if(
 $('.wl thead').addEventListener('click',e=>{const b=e.target.closest('.sh');if(!b)return;const k=b.dataset.s;
   C.wsort=C.wsort.k===k?{k,dir:C.wsort.dir==='asc'?'desc':'asc'}:{k,dir:FIRST[k]};persist();render()});
 $('#wsel').addEventListener('change',()=>{const[k,dir]=$('#wsel').value.split(':');C.wsort={k,dir};persist();render()});
-$('#wl').addEventListener('click',e=>{const b=e.target.closest('.nm');if(!b)return;C.sel=+b.dataset.id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
+// Tapping anywhere on a row opens that item, not just its name (on phones each row is a big card).
+$('#wl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-row]');if(!tr)return;const x=e.target.closest('a,input,select,textarea,label,button:not(.nm),[data-tt]');if(x&&tr.contains(x))return;
+  const id=+tr.dataset.row;if(!id)return;C.sel=id;persist();cd.price='';$('#cp').value='';render();loadDetail();if(innerWidth<1100)$('#item').scrollIntoView({behavior:'smooth',block:'start'})});
 /* Item tooltips: in-game tooltip text from the bundled Classic data (tt/<id/500>.json), loaded on tap */
 const TT=new Map();let tipFor=0;
 const ttChunk=id=>{const k=Math.floor(id/500);if(!TT.has(k))TT.set(k,fetch(`tt/${k}.json`).then(r=>r.ok?r.json():{}).catch(()=>({})));return TT.get(k)};
