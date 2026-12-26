@@ -319,6 +319,18 @@ h2{font-size:24px}}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--mut)}
 .tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
+.mrow{cursor:pointer}
+.mrow:hover td{background:rgba(255,255,255,.03)}
+.mrow:focus-visible{outline:2px solid var(--hdr);outline-offset:-2px}
+.mcar{margin-left:8px;color:var(--mut);font-size:12px}
+.mdet>td{background:var(--well);padding:10px 12px}
+.mdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.mdc{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;text-align:left;white-space:normal}
+.mdc.mbest{border-color:#2f7a48}
+.mlab{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.mdc b{font-size:17px}
+.mdl{margin:8px 0 0;white-space:normal;text-align:left}
+.mw{min-height:32px;padding:0 10px;font-size:13px;margin-left:4px}
 .tag.fac-a{color:#6fa8ff;border-color:#34558a}
 .tag.fac-h{color:#ff7a6b;border-color:#8a3a35}
 .lkv{margin-top:4px}
@@ -906,11 +918,19 @@ function profsIn(j,d=0){if(!j||typeof j!=='object'||d>4)return null;
   for(const v of Object.values(j)){const r=profsIn(v,d+1);if(r)return r}return null}
 // Reagents sold in unlimited supply by trade-supply vendors, at the vendor's price before any reputation discount (copper).
 const VEND={159:5,1179:25,1205:100,1645:400,1708:200,2320:10,2321:100,2324:25,2325:1000,2604:50,2605:100,2678:2,2692:40,2880:100,3371:4,3372:40,3466:2000,3713:160,3857:500,4289:50,4291:500,4340:350,4341:500,4342:2500,4399:200,4400:2000,4470:38,4536:5,6217:124,6260:50,6261:1000,6530:100,8343:2000,8925:500,10290:2500,11291:4500,14341:5000};
+// Who sells each vendor reagent. Kinds of vendor only: which NPC stocks what varies by town, so the material's details also link
+// to Wowhead's Sold by list, which names each NPC with a map.
+const VWK={thread:'Tailoring and leatherworking suppliers, and Trade Supplies vendors',dye:'Tailoring and leatherworking suppliers, and Trade Supplies vendors (not every one stocks every dye)',
+  salt:'Leatherworking suppliers and Trade Supplies vendors',flux:'Blacksmithing suppliers and Trade Supplies vendors',coal:'Blacksmithing and mining suppliers',vial:'Alchemy suppliers and Trade Supplies vendors',
+  spice:'Cooking suppliers and Trade Supplies vendors',wood:'Engineering suppliers and Trade Supplies vendors',rod:'Enchanting suppliers',drink:'Innkeepers and food and drink vendors',food:'Innkeepers and food vendors',bait:'Fishing suppliers'};
+const VWI={2320:'thread',2321:'thread',4291:'thread',8343:'thread',14341:'thread',2324:'thread',2325:'dye',2604:'dye',2605:'dye',4340:'dye',4341:'dye',4342:'dye',6260:'dye',6261:'dye',10290:'dye',
+  4289:'salt',2880:'flux',3466:'flux',3857:'coal',3371:'vial',3372:'vial',8925:'vial',2678:'spice',2692:'spice',3713:'spice',4470:'wood',4399:'wood',4400:'wood',11291:'wood',6217:'rod',
+  159:'drink',1179:'drink',1205:'drink',1645:'drink',1708:'drink',4536:'food',6530:'bait'};
 // Price a recipe: each material at the cheaper of the current cheapest listing (cur) and the vendor price, else AHledger's price;
 // the result at its current cheapest listing when there is one. AHledger's own material prices often run well above the cheapest listing.
 function applyPrices(r,cur){let c=0,miss=0;
   for(const g of r.reag){if(g.ahl===undefined)g.ahl=g.price;const m=g.id!=null?cur(g.id):null,v=g.id!=null?VEND[g.id]:undefined,o=[m??g.ahl,v].filter(x=>x!=null);
-    g.price=o.length?Math.min(...o):null;g.src=g.price==null?'':v!=null&&g.price===v?'vendor':'';if(g.price==null)miss++;else c+=g.price*g.qty}
+    g.price=o.length?Math.min(...o):null;g.src=g.price==null?'':v!=null&&g.price===v?'vendor':'';g.ah=m??g.ahl??null;g.ahs=m!=null?'cheapest listing now':g.ahl!=null?'AHledger\'s price':'';if(g.price==null)miss++;else c+=g.price*g.qty}
   r.unp=miss;r.cost=miss?null:Math.round(c);if(r.ahlPrice===undefined)r.ahlPrice=r.price;
   const rp=r.rid!=null?cur(r.rid):null;if(rp!=null)r.price=rp;if(r.price!=null)r.net=r.price*yv(r)*(1-(num(C.cut)??5)/100);
   r.margin=r.cost!=null&&r.net!=null?r.net-r.cost:null;r.ppd=r.margin!=null&&r.spd!=null?r.margin/yv(r)*r.spd:null;return r}
@@ -1023,6 +1043,12 @@ $('#spx').addEventListener('change',e=>{if(e.target.id!=='spsel')return;const v=
 $('#spx').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.spb')){const k=C.prof+'|'+d.dataset.sb;d.open?spOpen.add(k):spOpen.delete(k)}},true);
 const yl=r=>r.qmax>r.qmin?`${r.qmin}–${r.qmax}`:String(r.qmin);
 const yv=r=>Math.max(1,((r.qmin||1)+(r.qmax||r.qmin||1))/2),per=r=>r.margin==null?null:r.margin/yv(r);
+// A material's details: what the auction house wants for it, and what a vendor charges and which vendors sell it.
+const MOPEN=new Set();
+function matHTML(g){const v=g.id!=null?VEND[g.id]:undefined,w=g.id!=null&&VWK[VWI[g.id]],inf=g.id!=null&&BEST.info.get(g.id),qty=inf?inf.qty:null,better=g.ah!=null&&v!=null?(v<g.ah?'v':g.ah<v?'a':''):'';
+  return`<div class="mdg"><div class="mdc${better==='a'?' mbest':''}"><span class="mlab">Auction house</span><b>${g.ah!=null?money(g.ah):'No price'}</b><span class="small mute">${g.ah!=null?esc(g.ahs)+(qty!=null?` · ${nfmt(qty)} listed`:''):'AHledger has no listings for it'}</span></div>
+    <div class="mdc${better==='v'?' mbest':''}"><span class="mlab">Vendor</span><b>${v!=null?money(v):'Not sold by vendors'}</b><span class="small mute">${v!=null?`${esc(w||'Trade Supplies vendors')}, in unlimited supply. Before any reputation discount.`:'No vendor sells it in unlimited supply, as far as the app knows.'}</span></div></div>
+    <p class="small mdl">${better==='v'?'<b class="up">Cheaper from a vendor.</b> ':better==='a'?'<b class="up">Cheaper on the auction house.</b> ':''}${g.id?`<a href="https://www.wowhead.com/forever/item=${g.id}#sold-by" target="_blank" rel="noopener">${v!=null?'Which vendors and where, on Wowhead':'Where to get it, on Wowhead'}</a> · <button class="btn ghost mw" data-w="${g.id}" data-n="${esc(g.name)}">Watch ${esc(g.name)}</button>`:''}</p>`}
 function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.margin/r.cost:null,ok=(rank?'b:':'')+r.k;
   const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
   const meta=e?`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Per item <b>${money(per(r))}</b> ${pct(e.roi)}</span>${yv(r)>1?`<span>Per craft <b>${money(r.margin)}</b></span>`:''}<span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.known?'· learned':r.skill!=null?`~${r.skill}`:''}</span>`
@@ -1034,7 +1060,8 @@ function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.mar
       <div class="rm">${meta}</div>${tags}${lk?lockLine(lk):''}</div>
       <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${big}</strong><span class="small mute">${lab}</span></div></summary>
       <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
-      ${r.reag.map(g=>`<tr><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)+(g.src==='vendor'?'<span class="vsrc">vendor</span>':'')}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
+      ${r.reag.map(g=>{const mk=ok+'|'+(g.id||g.name),op=MOPEN.has(mk);return`<tr class="mrow" tabindex="0" aria-expanded="${op}" data-mk="${esc(mk)}" title="Show auction house and vendor prices"><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span><span class="mcar" aria-hidden="true">${op?'▾':'▸'}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)+(g.src==='vendor'?'<span class="vsrc">vendor</span>':'')}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>
+      <tr class="mdet"${op?'':' hidden'}><td colspan="4">${matHTML(g)}</td></tr>`}).join('')}
       </tbody><tfoot><tr><td colspan="3">Material cost</td><td class="num">${money(r.cost)}</td></tr><tr><td colspan="3">Result sells for${r.qmax>1?` (×${yl(r)})`:''}, after 5% cut</td><td class="num">${money(r.net)}</td></tr><tr><td colspan="3">Margin per craft${r.unp?', before unpriced materials':''}</td><td class="num ${r.margin>0?'up':r.margin<0?'dn':''}">${r.margin==null?'—':money(r.margin)}</td></tr>${yv(r)>1&&r.margin!=null?`<tr><td colspan="3">Profit per item (makes ${yl(r)})</td><td class="num ${r.margin>0?'up':'dn'}">${money(per(r))}</td></tr>`:''}</tfoot></table></div>
       <p class="small mute">${[r.price!=null?`${esc(r.rname)} sells for ${mtxt(r.price)} each`:'',r.ppd>0&&!r.unp?`about ${mtxt(Math.round(r.ppd))} profit a day if you supplied all of today's sales`:'',r.known===true?'you know this recipe':r.known===false?'you haven\'t learned this recipe: it may need a pattern or a higher skill than AHledger\'s estimate':r.skill!=null?`AHledger estimates it needs skill ${r.skill}; check in game, some recipes need a pattern`:''].filter(Boolean).join(' · ')}</p>
       <div class="row">${r.rid?`<button class="btn ghost" data-w="${r.rid}" data-n="${esc(r.rname)}">Watch ${esc(r.rname)}</button>`:''}${r.reag.some(g=>g.id)?`<button class="btn ghost" data-wr="${esc(r.k)}">Watch materials</button>`:''}${r.url?`<a href="${esc(r.url)}" rel="nofollow" target="_blank" class="small">On AHledger</a>`:''}</div></div></details></li>`}
@@ -1113,6 +1140,10 @@ $('#pg').addEventListener('change',()=>{C.pgood=$('#pg').checked;persist();rende
 $('#pq').addEventListener('input',()=>{shown=60;renderCraft()});
 $('#pmore').addEventListener('click',()=>{shown+=60;renderCraft()});
 $('#crafting').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.rc'))d.open?openR.add(d.dataset.k):openR.delete(d.dataset.k)},true);
+function togMat(tr){const d=tr.nextElementSibling;if(!d||!d.classList.contains('mdet'))return;const op=d.hidden;d.hidden=!op;tr.setAttribute('aria-expanded',String(op));
+  const c=tr.querySelector('.mcar');if(c)c.textContent=op?'▾':'▸';op?MOPEN.add(tr.dataset.mk):MOPEN.delete(tr.dataset.mk)}
+$('#crafting').addEventListener('click',e=>{const tr=e.target.closest('tr.mrow');if(!tr||e.target.closest('[data-tt],a,button,input'))return;togMat(tr)});
+$('#crafting').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr.mrow')){e.preventDefault();togMat(e.target)}});
 $('#crafting').addEventListener('click',e=>{const w=e.target.closest('[data-w],[data-wr]');if(!w)return;let n=0;
   if(w.dataset.w)n=watch([[+w.dataset.w,w.dataset.n]]);else{const r=RIDX.get(w.dataset.wr);if(r)n=watch(r.reag.filter(g=>g.id).map(g=>[g.id,g.name]))}
   w.textContent=n?`Added ${n} to watchlist`:'Already on your watchlist';w.disabled=true});
