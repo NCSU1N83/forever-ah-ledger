@@ -319,6 +319,9 @@ h2{font-size:24px}}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--mut)}
 .tag.flood,.tag.spike{color:#ffb347;border-color:#a8742a}
+.tag.fac-a{color:#6fa8ff;border-color:#34558a}
+.tag.fac-h{color:#ff7a6b;border-color:#8a3a35}
+.lkv{margin-top:4px}
 .tag.risk{color:var(--neg);border-color:#8a3a35}
 .tag.unl{color:#ffb347;border-color:#a8742a}.tag.known{color:var(--pos,#4fd27a);border-color:#2f7a48}
 .kr{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:8px 0 12px}.kr p{margin:0 0 8px}.kr code{font-size:12px;word-break:break-all}
@@ -344,6 +347,7 @@ h2{font-size:24px}}
       <label class="chk"><input type="checkbox" id="brk"> Include risky picks</label><label class="chk" id="bunlw" hidden><input type="checkbox" id="bunl"> Include recipes I haven't learned</label></div>
       <p class="sum" id="bsum"></p>
       <ol class="rlist" id="bl"></ol>
+      <p class="small" id="bhid" hidden></p>
       <p class="small mute" id="bnote"></p>
     </div>
     <h3 class="all">All recipes by profession</h3>
@@ -504,6 +508,23 @@ blacksmithing:{req:'Level 40 and Blacksmithing 200',pick:'Choose Armorsmith or W
     x:'Weaponsmiths can go on to Master Axesmith (Kilram: Snakestone of the Shadow Huntress, from Shadow Hunter Vosh\'gajin in Lower Blackrock Spire), Master Hammersmith (Lilith the Lithe: Sweet Serenity, from the Crimson Hammersmith in Stratholme) or Master Swordsmith (Seril Scourgebane: Corruption, from the Black Guard Swordsmith in Stratholme). All three trainers are in Everlook, Winterspring. In Classic these needed level 50 and Blacksmithing 250.',r:[]}]}};
 const nk=s=>String(s||'').toLowerCase().replace(/^(pattern|schematic|plans|formula|recipe):\s*/,'').replace(/[^a-z0-9]/g,'');
 const SPX=new Map();for(const[p,S]of Object.entries(SPEC))for(const b of S.b)for(const e of b.r){if(e[0])SPX.set(p+'#'+e[0],{p,b,e});SPX.set(p+':'+nk(e[1]),{p,b,e})}
+/* Faction-only recipes: [spell, name]. Forever's Kirin Tor (Alliance) and Earthen Ring (Horde) quartermasters sell head and
+   shoulder patterns that bind when picked up, so only that faction can learn them. The low-level Azure and Cloudy pieces
+   (harness, bracers, gloves, belt, trousers, boots and so on) come from the Nightclaw Druids, who sell to both, so they
+   aren't locked. Sources: wow-professions.com (Archmage Alvareaux, Sutara Plainstalker), Wowhead (spell ids). */
+const LOCKBY={alliance:{n:'Alliance',who:'Archmage Alvareaux',where:'Dalaran, Alterac Mountains',rep:'Kirin Tor Friendly'},
+  horde:{n:'Horde',who:'Sutara Plainstalker',where:'Skywatcher Plateau, Mulgore (34.4, 22.8)',rep:'Earthen Ring Friendly'}};
+const LOCK={
+leatherworking:{alliance:[[1301536,'Azure Gustwoven Hood'],[1301537,'Azure Gustwoven Spaulders'],[1301538,'Azure Windraveled Cover'],[1301539,'Azure Windraveled Drapes']],
+  horde:[[1301528,'Cloudy Gustwoven Hood'],[1301529,'Cloudy Gustwoven Spaulders'],[1301530,'Cloudy Windraveled Cover'],[1301531,'Cloudy Windraveled Drapes']]},
+blacksmithing:{alliance:[[1301534,'Azure Skyforged Helm'],[1301535,'Azure Skyforged Pauldrons']],
+  horde:[[1301526,'Cloudy Skyforged Helm'],[1301527,'Cloudy Skyforged Pauldrons']]},
+tailoring:{alliance:[[1301540,'Azure Stormsewn Cowl'],[1301541,'Azure Stormsewn Epaulets']],
+  horde:[[1301532,'Cloudy Stormsewn Cowl'],[1301533,'Cloudy Stormsewn Epaulets']]}};
+const LKX=new Map();for(const[p,F]of Object.entries(LOCK))for(const[f,L]of Object.entries(F))for(const[k,n]of L){const v={p,f,k,n,...LOCKBY[f]};LKX.set(p+'#'+k,v);LKX.set(p+':'+nk(n),v)}
+function lockHit(r,p){p=p||r.prof||C.prof;return(r.k&&LKX.get(p+'#'+r.k))||LKX.get(p+':'+nk(r.name))||LKX.get(p+':'+nk(r.rname))||null}
+const lockTag=lk=>[lk.f==='alliance'?'fac-a':'fac-h',`${lk.n} only`];
+const lockLine=lk=>`<div class="small mute lkv">Pattern from ${esc(lk.who)}, ${esc(lk.where)} · needs ${esc(lk.rep)}</div>`;
 function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',spec:{},wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],edited:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
 function norm(v){const c=fresh();if(!v||typeof v!=='object')return c;
   if(v.mk&&['us','eu'].includes(v.mk.r)&&RS[v.mk.s]&&FS[v.mk.f])c.mk={r:v.mk.r,s:v.mk.s,f:v.mk.f};
@@ -972,8 +993,10 @@ function mySpec(p){const S=SPEC[p];if(!S)return null;const v=C.spec[p];if(v)retu
   const K=krFor(p);if(K){const b=S.b.find(b=>b.r.some(e=>e[0]&&K.has(e[0])));if(b)return{id:b.id,auto:true}}return null}
 function spTag(r,p){const h=spHit(r,p);if(!h)return null;const m=mySpec(h.p);
   return m&&m.id===h.b.id?['known',`${h.b.s} only: yours`]:m?['unl',`Needs ${h.b.n}`]:['spec',`${h.b.n} only`]}
-// Recipes from a branch you've said isn't yours, and haven't learned, can't be made: Best crafts leaves them out.
-function spBlocked(r,p,K){const h=spHit(r,p);if(!h)return false;const m=mySpec(h.p);return!!(m&&!m.auto&&m.id!==h.b.id&&!(K&&K.has(+r.k)))}
+// Why Best crafts leaves a recipe out: it's locked to the other faction (always, whatever is ticked), or it needs a
+// specialization branch you haven't picked under Mine (or that your loaded recipes don't show as yours) and you haven't learned it.
+function hideWhy(r,p,K){const lk=lockHit(r,p);if(lk&&lk.f!==C.mk.f)return lk.f;
+  const h=spHit(r,p);if(h&&!(K&&K.has(+r.k))){const m=mySpec(h.p);if(!m||m.id!==h.b.id)return'spec'}return null}
 const spOpen=new Set();
 function renderSpec(){const box=$('#spx'),p=C.prof,S=SPEC[p];if(!S){box.hidden=true;box.innerHTML='';return}box.hidden=false;
   const m=mySpec(p),K=krFor(p),hd=C.mk.f==='horde',by=new Map();
@@ -1000,11 +1023,11 @@ function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.mar
   const head=rank?`<span class="lvl rk">${rank}</span>`:`<span class="lvl">${r.skill??'—'}</span>`;
   const meta=e?`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Your profit/day <b>${money(e.yp)}</b></span><span>Market <b>${money(e.ppd)}</b></span><span>Per item <b>${money(per(r))}</b> ${pct(e.roi)}</span>${yv(r)>1?`<span>Per craft <b>${money(r.margin)}</b></span>`:''}<span>Sold/day <b>${nfmt(e.spd)}</b></span><span>Listed <b>${nfmt(e.qty)}</b></span><span>${esc(plabel(r.prof||''))} ${r.known?'· learned':r.skill!=null?`~${r.skill}`:''}</span>`
     :`<span>Cost to craft <b>${money(r.cost)}</b></span><span>Sells for <b>${money(r.net)}</b></span><span>Sold/day <b>${nfmt(r.spd)}</b></span>${r.unp?`<span class="dn">${r.unp} unpriced</span>`:''}`;
-  const sp=!e?spTag(r):null;
-  const tags=sp?`<div class="tags"><span class="tag ${sp[0]}">${esc(sp[1])}</span></div>`:e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
+  const sp=!e?spTag(r):null,lk=lockHit(r),lt=!e&&lk?lockTag(lk):null;
+  const tags=sp||lt?`<div class="tags">${[sp,lt].filter(Boolean).map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}</div>`:e&&(e.tags.length||e.why.length)?`<div class="tags">${e.tags.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}${e.why.length?`<span class="tag risk">${esc(e.why.join(', '))}</span>`:''}</div>`:'';
   let big,lab;if(e&&C.bsort==='ppd'){big=money(e.yp);lab='your profit a day'}else if(e&&C.bsort==='roi'){big=pct(e.roi);lab='return'}else{const pi=per(r);big=pi==null?'—':(pi>0?'+':'')+money(pi);lab=r.unp?'per item, before unpriced':pc==null?'per item':`per item · ${pct(pc)}`}
   return`<li><details class="rc" data-k="${esc(ok)}"${openR.has(ok)?' open':''}><summary><div><div class="rn">${head}${ico(r.rid)}<span class="${qc(r.rid)}">${esc(r.name)}${r.qmax>1?` <span class="mute">makes ${yl(r)}</span>`:''}</span></div>
-      <div class="rm">${meta}</div>${tags}</div>
+      <div class="rm">${meta}</div>${tags}${lk?lockLine(lk):''}</div>
       <div class="mg"><strong class="${r.unp?'mute':r.margin>0?'up':r.margin<0?'dn':''}">${big}</strong><span class="small mute">${lab}</span></div></summary>
       <div class="rbody"><div class="scroll" style="margin:0"><table class="rtab"><thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th></tr></thead><tbody>
       ${r.reag.map(g=>`<tr><td><span style="display:inline-flex;align-items:center">${ico(g.id)}<span class="${qc(g.id)}">${esc(g.name)}</span></span></td><td class="num">${g.qty}</td><td class="num">${g.price==null?'<span class="dn">no price</span>':money(g.price)+(g.src==='vendor'?'<span class="vsrc">vendor</span>':'')}</td><td class="num">${g.price==null?'—':money(g.price*g.qty)}</td></tr>`).join('')}
@@ -1021,7 +1044,7 @@ function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),q
   if(r.unp)why.push('unpriced materials');if(roi!=null&&roi<.05)why.push('margin under 5%');if(r.margin!=null&&r.margin<50)why.push('margin under 50c');if(spd!=null&&spd<1)why.push('sells less than once a day');
   const days=qty!=null&&spd?qty/spd:null;if(days!=null&&days>3)tags.push(['flood',`Flooded: ${days>99?'99+':Math.round(days)} days of stock listed`]);
   const m7=BEST.spike.get(r.rid);if(m7&&r.price!=null&&r.price>m7*1.3)tags.push(['spike',`Price spike: ${pct((r.price-m7)/m7)} vs 7-day median`]);
-  const sp=spTag(r);if(sp&&!(sp[0]==='known'&&r.known))tags.push(sp);
+  const sp=spTag(r);if(sp&&!(sp[0]==='known'&&r.known))tags.push(sp);const lk=lockHit(r);if(lk)tags.push(lockTag(lk));
   if(r.known===false&&!(sp&&sp[0]==='unl'))tags.push(['unl','Not learned: may need a pattern or more skill']);
   return{r,spd,qty,roi,ppd,yp,tags,why,risky:why.length>0}}
 function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?per(e.r):C.bsort==='roi'?e.roi:e.yp;
@@ -1029,29 +1052,35 @@ function ranked(){if(!BEST.list)return[];const v=e=>C.bsort==='margin'?per(e.r):
 async function loadBest(){const my=C.my.slice(),tag=mid()+'|'+JSON.stringify(my);
   if(!my.length){BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();return}
   BEST={tag,at:Date.now(),list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null};renderBest();
-  const all=[];let fails=0,asOf=0;
+  const all=[],hid=[];let fails=0,asOf=0;
   for(const x of my){try{const d=await getCraft(x.p),K=krFor(x.p);asOf=Math.max(asOf,d.asOf||0);
-    all.push(...d.recipes.filter(r=>!spBlocked(r,x.p,K)&&(K?K.has(+r.k)||(C.bunl&&(r.skill==null||r.skill<=x.s)):r.skill==null||r.skill<=x.s)).map(r=>({...r,reag:r.reag.map(g=>({...g})),known:K?K.has(+r.k):null})))}catch{fails++}}
+    for(const r of d.recipes){if(!(K?K.has(+r.k)||(C.bunl&&(r.skill==null||r.skill<=x.s)):r.skill==null||r.skill<=x.s))continue;
+      const c={...r,reag:r.reag.map(g=>({...g})),known:K?K.has(+r.k):null},why=hideWhy(r,x.p,K);if(why){c.why=why;hid.push(c)}else all.push(c)}}catch{fails++}}
   if(BEST.tag!==tag)return;
   if(fails&&!all.length){BEST.err='Couldn\'t load recipes from AHledger. Trying again shortly.';renderBest();return}
-  const ids=[...new Set(all.flatMap(r=>[r.rid,...r.reag.map(g=>g.id)]).filter(Boolean))].slice(0,900);
+  const ids=[...new Set([...all,...hid].flatMap(r=>[r.rid,...r.reag.map(g=>g.id)]).filter(Boolean))].slice(0,900);
   for(let i=0;i<ids.length;i+=100){try{const t=parseTip(await getJ(`${API}/tooltip/${tipPath(mid())}?items=${ids.slice(i,i+100).join(',')}`));t.forEach((v,k)=>BEST.info.set(+k,v))}catch(e){if(e.status===429)break}}
   if(BEST.tag!==tag)return;
-  all.forEach(r=>applyPrices(r,id=>{const t=BEST.info.get(id);return t&&t.min!=null?t.min:null}));
-  BEST.list=all;BEST.asOf=asOf||null;renderBest();
+  [...all,...hid].forEach(r=>applyPrices(r,id=>{const t=BEST.info.get(id);return t&&t.min!=null?t.min:null}));
+  BEST.list=all;BEST.hid=hid;BEST.asOf=asOf||null;renderBest();
   for(const e of ranked().filter(e=>!e.risky).slice(0,6)){if(!e.r.rid)continue;try{const f=fromPrices(await getJ(`${API}/prices/${mid()}/${e.r.rid}?range=24h`));if(f.m7)BEST.spike.set(e.r.rid,f.m7)}catch(x){if(x.status===429)break}}
   if(BEST.tag===tag){BEST.checked=true;renderBest()}}
 function renderCfg(){krStatus();$('#bcl').innerHTML=(PROFS||PDEF).map(p=>{const m=C.my.find(x=>x.p===p);return`<div class="cfr"><label class="chk"><input type="checkbox" data-cp="${esc(p)}"${m?' checked':''}> ${esc(plabel(p))}</label><input class="sk" type="number" inputmode="numeric" min="1" max="450" value="${m?m.s:300}" data-cs="${esc(p)}" aria-label="${esc(plabel(p))} skill"></div>`}).join('')}
 function renderBest(){$$('#bso .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.b===C.bsort)));$('#brk').checked=C.brisk;if(document.activeElement!==$('#bcap'))$('#bcap').value=C.bcap;
   const n=C.my.length,show=bopen||!n;$('#bcf').textContent=n?`My professions (${n})`:'Set my professions';$('#bcf').setAttribute('aria-expanded',String(show));$('#bcfg').hidden=!show;if(show&&!$('#bcl').children.length)renderCfg();
   const sum=$('#bsum'),L=$('#bl'),note=$('#bnote');
-  if(!n){sum.textContent='Pick your professions and skill levels to see the most profitable things you can make right now.';L.innerHTML='';note.textContent='';return}
+  if(!n){sum.textContent='Pick your professions and skill levels to see the most profitable things you can make right now.';L.innerHTML='';note.textContent='';$('#bhid').hidden=true;return}
   const names=C.my.map(x=>`${plabel(x.p)} ${x.s}`).join(', ');$('#bunlw').hidden=!C.kr;$('#bunl').checked=!!C.bunl;
-  if(BEST.err){sum.textContent=BEST.err;L.innerHTML='';note.textContent='';return}
-  if(!BEST.list){sum.textContent=`Pricing recipes for ${names}…`;L.innerHTML='';note.textContent='';return}
+  if(BEST.err){sum.textContent=BEST.err;L.innerHTML='';note.textContent='';$('#bhid').hidden=true;return}
+  if(!BEST.list){sum.textContent=`Pricing recipes for ${names}…`;L.innerHTML='';note.textContent='';$('#bhid').hidden=true;return}
   const all=ranked(),safe=all.filter(e=>!e.risky),list=(C.brisk?all:safe).slice(0,15);
   sum.innerHTML=list.length?`<b>Top ${list.length}</b> ${C.brisk?`(${safe.length} safe, ${all.length-safe.length} risky)`:`of ${safe.length} safe pick${safe.length===1?'':'s'}`} in ${esc(mlabel())} for ${esc(names)}`:`Nothing you can make clears the bar in ${esc(mlabel())} right now.${C.brisk?'':' Try including risky picks.'}`;
   L.innerHTML=list.map((e,i)=>rowHTML(e.r,e,i+1)).join('');
+  // Only the hidden recipes that would otherwise have made the ranking (profitable at today's prices) are counted.
+  const hp=(BEST.hid||[]).filter(r=>r.margin>0),hn=w=>hp.filter(r=>r.why===w).length,ha=hn('alliance'),hh=hn('horde'),hs=hn('spec');
+  const hparts=[ha?`${ha} Alliance-only`:'',hh?`${hh} Horde-only`:'',hs?`${hs} need${hs===1?'s':''} a specialization`:''].filter(Boolean);
+  $('#bhid').hidden=!hparts.length;
+  $('#bhid').innerHTML=hparts.length?`<b>Hidden: ${hparts.join(', ')}.</b> ${ha||hh?`${ha?'Alliance':'Horde'}-only recipes can't be learned on ${esc(FS[C.mk.f])}. `:''}${hs?'Pick your branch under Mine in a profession\'s Specializations, or load your recipes, to see those.':''}`:'';
   note.innerHTML=`${BEST.asOf?`Prices as of ${esc(clock(BEST.asOf))} (${esc(ago(BEST.asOf))}). `:''}Your profit per day is profit per item × the smaller of your number and the market's daily sales. Market profit per day would mean making every sale on the auction house. ${C.brisk?'':'Hidden: recipes with unpriced materials, margins under 5% or 50c, and items that sell less than once a day. '}Materials are priced at the cheaper of the cheapest listing and the vendor price, and results at their cheapest listing. ${C.kr?`Ranking ${C.bunl?'your learned recipes plus ones you haven\'t learned':'only the recipes you\'ve learned'}, from Forever Profiteer${C.kr.at?` (${esc(ago(C.kr.at))})`:''}. `:'Load your recipes under My professions to rank only what you can really make. '}${BEST.checked?'':'Checking top picks against their 7-day median…'}`}
 $('#bcf').addEventListener('click',()=>{bopen=!bopen;if(bopen)renderCfg();renderBest()});
 function krStatus(msg,bad){const e=$('#krs');if(msg!=null){e.textContent=msg;e.className='small'+(bad?' dn':'');}else if(C.kr){const n=C.kr.profs.reduce((a,p)=>a+p.k.length,0);
