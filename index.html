@@ -452,10 +452,12 @@ const BYNAME=new Map(CAT.map(([i,n])=>[n.toLowerCase(),i])),BYID=new Map(CAT);
 const DEF=[14047,10620,12359,12363,4338,4306,2589,4304,8170,3860,13465,13466,16204,14342];
 
 const num=v=>typeof v==='number'&&isFinite(v)?v:(typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?+v:null);
-const META=new Map(),TRIED=new Set(),ICON=/^https:\/\/render\.worldofwarcraft\.com\//;
+const META=new Map(),TRIED=new Set(),ICON=/^https:\/\/(render\.worldofwarcraft\.com\/|ahledger\.com\/icons\/)/;
 const QN={POOR:0,COMMON:1,UNCOMMON:2,RARE:3,EPIC:4,LEGENDARY:5,ARTIFACT:6,HEIRLOOM:7};
 function qual(v){if(typeof v==='number'&&v>=0&&v<=7)return v|0;if(typeof v==='string'){const q=QN[v.toUpperCase()];if(q!=null)return q;if(/^\d$/.test(v))return +v}return null}
-function meta(id,icon,q){if(!id)return;const m=META.get(id)||{icon:null,q:null};if(icon&&ICON.test(icon))m.icon=icon;if(q!=null&&m.q==null)m.q=q;META.set(id,m)}
+// Classic items' icons come from Blizzard; Forever's new items (new icon art) only from AHledger's own site, sometimes as a bare file id or path.
+const iconUrl=v=>typeof v==='number'||/^\d+$/.test(v||'')?`https://ahledger.com/icons/${v}.jpg`:typeof v==='string'&&/^\/icons\/\d+\.(jpg|png)$/.test(v)?'https://ahledger.com'+v:v;
+function meta(id,icon,q){if(!id)return;const m=META.get(id)||{icon:null,q:null};icon=iconUrl(icon);if(icon&&ICON.test(icon))m.icon=icon;if(q!=null&&m.q==null)m.q=q;META.set(id,m)}
 const qc=id=>'q'+((META.get(id)||{}).q??1);
 function ico(id){const m=META.get(id);return`<span class="icw" data-tt="${id}" role="button" tabindex="0" aria-label="Item details">${m&&m.icon?`<img class="ic ${qc(id)}" src="${esc(m.icon)}" alt="" width="24" height="24" loading="lazy" onerror="this.style.visibility='hidden'">`:'<span class="ic blank"></span>'}</span>`}
 function parts(c){c=Math.round(Math.abs(c));return[Math.floor(c/1e4),Math.floor(c%1e4/100),c%100]}
@@ -521,8 +523,10 @@ blacksmithing:{alliance:[[1301534,'Azure Skyforged Helm'],[1301535,'Azure Skyfor
   horde:[[1301526,'Cloudy Skyforged Helm'],[1301527,'Cloudy Skyforged Pauldrons']]},
 tailoring:{alliance:[[1301540,'Azure Stormsewn Cowl'],[1301541,'Azure Stormsewn Epaulets']],
   horde:[[1301532,'Cloudy Stormsewn Cowl'],[1301533,'Cloudy Stormsewn Epaulets']]}};
-const LKX=new Map();for(const[p,F]of Object.entries(LOCK))for(const[f,L]of Object.entries(F))for(const[k,n]of L){const v={p,f,k,n,...LOCKBY[f]};LKX.set(p+'#'+k,v);LKX.set(p+':'+nk(n),v)}
+// Every one of these patterns needs skill 175 (wow-professions.com), higher than some of AHledger's estimates.
+const LKX=new Map();for(const[p,F]of Object.entries(LOCK))for(const[f,L]of Object.entries(F))for(const[k,n]of L){const v={p,f,k,n,s:175,...LOCKBY[f]};LKX.set(p+'#'+k,v);LKX.set(p+':'+nk(n),v)}
 function lockHit(r,p){p=p||r.prof||C.prof;return(r.k&&LKX.get(p+'#'+r.k))||LKX.get(p+':'+nk(r.name))||LKX.get(p+':'+nk(r.rname))||null}
+function lockSkill(list,p){for(const r of list){const lk=lockHit(r,p);if(lk&&lk.s&&(r.skill==null||r.skill<lk.s))r.skill=lk.s}}
 const lockTag=lk=>[lk.f==='alliance'?'fac-a':'fac-h',`${lk.n} only`];
 const lockLine=lk=>`<div class="small mute lkv">Pattern from ${esc(lk.who)}, ${esc(lk.where)} · needs ${esc(lk.rep)}</div>`;
 function fresh(){return{mk:{r:'us',s:'normal',f:'horde'},items:DEF.map(id=>({id,name:BYID.get(id),buy:null,sell:null,kind:'c'})),sel:DEF[0],cut:5,notify:false,range:'24h',spec:{},wsort:{k:'sig',dir:'asc'},cmp:false,pins:[],edited:false,prof:'',psort:'skill',pall:true,pgood:false,my:[],bsort:'ppd',brisk:false,bcap:10}}
@@ -563,7 +567,7 @@ function rec(f){const nm=['name','itemname','title'].map(k=>f[k]).find(v=>typeof
 let RAW='';
 function parseTip(j){const out=new Map();let L=j;
   if(L&&!Array.isArray(L)&&typeof L==='object')for(const k of['items','data','results','prices','tooltips'])if(L[k]&&typeof L[k]==='object'){L=L[k];break}
-  const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;meta(id,typeof f.icon==='string'?f.icon:null,qual(f.quality??f.qualitytype??f.qualityname));const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
+  const add=(o,k)=>{if(!o||typeof o!=='object')return;const f=flat(o),id=num(f.id)??num(f.itemid)??num(f.item_id)??num(k);if(id==null)return;meta(id,typeof f.icon==='string'||typeof f.icon==='number'?f.icon:null,qual(f.quality??f.qualitytype??f.qualityname));const r=rec(f);if(r.min==null&&r.med==null)return;out.set(String(id),r)};
   if(Array.isArray(L))L.forEach(o=>add(o));else if(L&&typeof L==='object')for(const[k,o]of Object.entries(L))add(o,k);return out}
 const TW=[24,12,6,3];
 function typ(series){const s=(Array.isArray(series)?series:[]).map(p=>({t:Date.parse(p&&p.t),v:num(p&&p.min)})).filter(p=>p.t&&p.v!=null);if(!s.length)return null;
@@ -955,7 +959,7 @@ async function loadCraft(force){const prof=C.prof;if(!prof){CR={key:'',at:0,data
   const key=mid()+'|'+prof+'|'+(C.pall?1:0);if(!force&&CR.key===key&&(CR.data||CR.loading)&&Date.now()-CR.at<9e5)return renderCraft();
   CR={key,at:Date.now(),data:null,err:'',loading:true};renderCraft();
   try{const j=await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}${C.pall?'&all=1':''}`);RAWC='crafting:\n'+JSON.stringify(j,null,1).slice(0,2500);
-    if(CR.key!==key)return;const d=normCraft(j);markKnown(d.recipes,prof);
+    if(CR.key!==key)return;const d=normCraft(j);lockSkill(d.recipes,prof);markKnown(d.recipes,prof);
     if(!d.recipes.length){const l=profsIn(j);if(l&&!l.includes(prof)){PROFS=l;C.prof='';persist();renderProfs();CR={key:'',at:0,data:null,err:''};renderCraft();return}}
     CR={key,at:Date.now(),data:d,err:''};
     fetchMeta(d.recipes.flatMap(r=>[r.rid,...r.reag.map(g=>g.id)])).then(()=>{if(CR.key===key)renderCraft()})}
@@ -1039,7 +1043,7 @@ function rowHTML(r,e,rank){RIDX.set(r.k,r);const pc=r.margin!=null&&r.cost?r.mar
 const RIDX=new Map(),BC=new Map();let BEST={tag:'',at:0,list:null,err:'',info:new Map(),spike:new Map(),checked:false,asOf:null},bopen=false;
 const tipPath=m=>mode==='slash'?m.replace(/\./g,'/'):m;
 async function getCraft(prof){const key=mid()+'|'+prof,c=BC.get(key);if(c&&Date.now()-c.at<9e5)return c.data;
-  const d=normCraft(await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}&all=1`));d.recipes.forEach(r=>{r.prof=prof});BC.set(key,{at:Date.now(),data:d});return d}
+  const d=normCraft(await getJ(`${API}/crafting/${mid()}?profession=${encodeURIComponent(prof)}&all=1`));d.recipes.forEach(r=>{r.prof=prof});lockSkill(d.recipes,prof);BC.set(key,{at:Date.now(),data:d});return d}
 function evalR(r){const inf=BEST.info.get(r.rid),spd=r.spd??(inf?inf.spd:null),qty=inf?inf.qty:null,roi=r.cost?r.margin/r.cost:null,ppd=r.ppd??(r.margin!=null&&spd!=null?per(r)*spd:null),yp=r.margin!=null&&spd!=null?per(r)*Math.min(C.bcap,spd):null,tags=[],why=[];
   if(r.unp)why.push('unpriced materials');if(roi!=null&&roi<.05)why.push('margin under 5%');if(r.margin!=null&&r.margin<50)why.push('margin under 50c');if(spd!=null&&spd<1)why.push('sells less than once a day');
   const days=qty!=null&&spd?qty/spd:null;if(days!=null&&days>3)tags.push(['flood',`Flooded: ${days>99?'99+':Math.round(days)} days of stock listed`]);
